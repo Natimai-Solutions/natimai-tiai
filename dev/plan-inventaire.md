@@ -641,24 +641,24 @@ Phase 2.
 
 ## 12. Suites de l'audit 2026-11
 
-L'audit du 2026-11-10 (`plan-audit-2026-11.md`) avait relevé dans ce chantier des défauts d'export, de filtre et de recherche, et un catalogue logiciel dont la croissance n'était pas bornée. Les tâches ci-dessous sont corrigées depuis le 2026-11-11. Une seconde passe de vérification, le 2026-11-13, a relevé des écarts résiduels, suivis dans `plan-audit-2026-11.md` §6.
+L'audit du 2026-11-10 (`internal-docs/tiai/audits/plan-audit-2026-11.md`) avait relevé dans ce chantier des défauts d'export, de filtre et de recherche, et un catalogue logiciel dont la croissance n'était pas bornée. Les tâches ci-dessous sont corrigées depuis le 2026-11-11. Une seconde passe de vérification, le 2026-11-13, a relevé des écarts résiduels, suivis dans `internal-docs/tiai/audits/plan-audit-2026-11.md` §6.
 
 Tâches dans l'ordre de priorité, avec la numérotation `Txx` du plan d'ensemble, reprise dans les commits et les PR.
 
-- [x] **T12** · *P1 court terme* — **Export Excel : neutraliser les caractères de contrôle** ([S11](plan-audit-2026-11.md#s11))
+- [x] **T12** · *P1 court terme* — **Export Excel : neutraliser les caractères de contrôle** (S11)
   Dans `xlsx_response`, retirer les caractères refusés par openpyxl (`ILLEGAL_CHARACTERS_RE`), et idéalement dès la réception du heartbeat, dans `bound_text`.
 
-- [x] **T15** · *P1 court terme* — **Remettre « Rafraîchir l'inventaire » dans les menus** ([B12](plan-audit-2026-11.md#b12))
+- [x] **T15** · *P1 court terme* — **Remettre « Rafraîchir l'inventaire » dans les menus** (B12)
   Ajouter `'inventory'` à `groupOrder` (`frontend/src/services/commands.ts:324`), avec un test qui vérifie que chaque action du catalogue apparaît dans un groupe.
 
-- [x] **T19** · *P1 court terme* — **Carte « Disque presque plein » : respecter le seuil réglé** ([B01](plan-audit-2026-11.md#b01))
+- [x] **T19** · *P1 court terme* — **Carte « Disque presque plein » : respecter le seuil réglé** (B01)
   Accepter tout seuil de 1 à 99 dans `machineFiltersFromQuery` (`machineListFilters.ts:314`) et l'afficher dans la puce de filtre.
 
-- [x] **T36** · *P3 fond* — **Données déclarées par l'agent : placement en salle et catalogue logiciel** ([S20](plan-audit-2026-11.md#s20), [S21](plan-audit-2026-11.md#s21))
+- [x] **T36** · *P3 fond* — **Données déclarées par l'agent : placement en salle et catalogue logiciel** (S20, S21)
   Vérifier que le DN rapporté est cohérent avec la machine avant de la rattacher à une salle de l'annuaire, et ne plus adopter automatiquement une salle créée à la main. Limiter le débit du heartbeat par poste et purger les logiciels qui ne sont plus installés sur aucun poste.
 
-- [x] **T39** · *P3 fond* — **Recherches : échapper `%` et `_`** ([S26](plan-audit-2026-11.md#s26))
+- [x] **T39** · *P3 fond* — **Recherches : échapper `%` et `_`** (S26)
   Factoriser `_escape_like` et l'appliquer à toutes les recherches par sous-chaîne : logiciels, postes et comptes.
 
-- [x] **T42** · *P3 fond* — **Page Logiciels et filtre par logiciel** ([B20](plan-audit-2026-11.md#b20), [U08](plan-audit-2026-11.md#u08), [U09](plan-audit-2026-11.md#u09))
+- [x] **T42** · *P3 fond* — **Page Logiciels et filtre par logiciel** (B20, U08, U09)
   Mettre la recherche, le tri et la page dans l'URL. Afficher « Vu depuis » dans le fuseau du navigateur. Nommer le logiciel dans la puce de filtre, et distinguer « aucun résultat » d'« erreur ».
