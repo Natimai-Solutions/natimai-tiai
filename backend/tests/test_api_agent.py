@@ -320,7 +320,7 @@ async def test_the_agent_reports_its_location_and_can_clear_it(client, db_sessio
     enroll = await client.post(
         "/api/v1/agent/enroll",
         headers={"X-Enrollment-Secret": settings.ENROLLMENT_SECRET},
-        json={"machine_uuid": "machine-loc", "location": "  Lycée de Taravao "},
+        json={"machine_uuid": "machine-loc", "location": "  Lycée de Tamanui "},
     )
     token = enroll.json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -332,11 +332,11 @@ async def test_the_agent_reports_its_location_and_can_clear_it(client, db_sessio
         )
         return rows.one().location
 
-    assert await stored() == "Lycée de Taravao"
+    assert await stored() == "Lycée de Tamanui"
 
     # An older agent says nothing about it: the value stays.
     await client.post("/api/v1/agent/heartbeat", headers=headers, json={})
-    assert await stored() == "Lycée de Taravao"
+    assert await stored() == "Lycée de Tamanui"
 
     # A move.
     await client.post(

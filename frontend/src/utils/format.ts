@@ -665,7 +665,7 @@ export function formatDate(value: string | null | undefined): string {
  * The day of an instant, where the reader is: a full timestamp (« last seen »,
  * « pending since ») shown without its time. Not `formatDate`, which reads a
  * calendar date as written — the UTC day of 04:00 UTC is still the day
- * before in Papeete.
+ * before in Pahinoa.
  */
 export function formatInstantDate(value: string | null | undefined): string {
   if (!value) return '—';

@@ -12,7 +12,7 @@ vi.mock('boot/axios', () => ({
       if (url === '/machines') {
         const base = {
           domain: 'LYCEE',
-          location: 'Papeete',
+          location: 'Pahinoa',
           ip_address: '10.0.0.1',
           os_version: 'Windows 11 Pro',
           agent_version: '0.3.0',

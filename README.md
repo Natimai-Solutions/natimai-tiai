@@ -53,7 +53,7 @@ gère naturellement les postes éteints.
   voisin** : le premier poste allumé du même emplacement à contacter le serveur
   émet le paquet magique à sa place.
 - **Emplacements, bâtiments et salles** — chaque agent peut déclarer où se
-  trouve son poste (« Lycée de Taravao »), par sa configuration ou par le
+  trouve son poste (« Lycée de Tamanui »), par sa configuration ou par le
   registre, donc par GPO. La liste des postes se filtre et se trie par
   emplacement, une commande peut viser tout un site, et c'est ce qui dit au
   relais Wake-on-LAN quel poste est sur le bon fil. La console range ensuite

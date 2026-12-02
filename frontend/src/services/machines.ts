@@ -23,7 +23,7 @@ export interface Machine {
   hostname: string | null;
   domain: string | null;
   /**
-   * The site, as the agent's configuration names it ("Lycée de Taravao").
+   * The site, as the agent's configuration names it ("Lycée de Tamanui").
    * null = the agent reports none, which is the default. What a multi-site
    * parc filters by — and what the Wake-on-LAN relay picks a neighbour with.
    */

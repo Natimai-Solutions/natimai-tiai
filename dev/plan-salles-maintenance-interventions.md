@@ -57,7 +57,7 @@
 | **Vérifications** | Le statut d'identité existant est **renommé « Identité à confirmer »** ; « Vérification » désigne la demande humaine. **Une seule** demande ouverte par poste. |
 | **Droits** | **Groupes flexibles** plutôt que des rôles fixes : un groupe est un ensemble de permissions `ressource:action` composé dans la console, un compte cumule les droits de ses groupes. Trois groupes intégrés : Administrateurs (tous les droits, implicites), Lecture seule, Techniciens (lecture + commandes courantes et à risque). Les nouvelles ressources du chantier (salles, vérifications, maintenance, interventions, paramètres) entrent dans le catalogue au jalon qui les crée, et les Techniciens reçoivent par défaut l'écriture sur vérifications, interventions et maintenances. |
 | **Commandes à risque** | Deux permissions : `command:execute` (scans, signatures, recherche de mises à jour, cache DNS, stratégies, diagnostics, réveil) et `risky_command:execute` en plus pour redémarrage, arrêt, installation de mises à jour, réinitialisation de Windows Update, réparations DISM, réinitialisation du spouleur. Liste côté serveur (`RISKY_COMMAND_TYPES`), miroir dans le catalogue de la console. |
-| **Portée par emplacement** | **Plus tard.** Restreindre un groupe à certains emplacements ou salles (« les techniciens de Taravao ne voient que Taravao ») est du filtrage ligne par ligne dans chaque requête de liste, de fiche et de commande : un chantier à part, noté §12. Le modèle de groupes le permet sans refonte (une table `group_scopes` et un filtre commun aux requêtes). |
+| **Portée par emplacement** | **Plus tard.** Restreindre un groupe à certains emplacements ou salles (« les techniciens de Tamanui ne voient que Tamanui ») est du filtrage ligne par ligne dans chaque requête de liste, de fiche et de commande : un chantier à part, noté §12. Le modèle de groupes le permet sans refonte (une table `group_scopes` et un filtre commun aux requêtes). |
 | **Transmettre la maintenance** | Changement **durable** du responsable de la salle ou du poste, par un admin. La délégation d'une seule occurrence n'est pas en v1. |
 | **Réglages globaux** | Table `settings` + page **Paramètres** (admin) : cycle par défaut (initialisé depuis `MAINTENANCE_DEFAULT_CYCLE_DAYS`, 90 j), responsable par défaut, fenêtre « à échéance » (14 j). |
 | **Cycle** | `NULL` = hérite ; `0` = **pas de maintenance** (salle de serveurs, VM). Poste jamais maintenu : dû à `first_seen + cycle`, pas immédiatement. Une intervention `maintenance` **antidatée** amorce le cycle pour un poste maintenu avant Tia'i. |
@@ -73,8 +73,8 @@ l'agent déclare** sur chaque poste (GPO), et **un lieu physique** dont un
 bâtiment fait forcément partie. Proposition :
 
 ```
-Emplacement « Lycée de Taravao »          ← valeur, portée par les bâtiments (et par les postes, via l'agent)
-   └── Bâtiment « Bâtiment B »            ← table, location = « Lycée de Taravao »
+Emplacement « Lycée de Tamanui »          ← valeur, portée par les bâtiments (et par les postes, via l'agent)
+   └── Bâtiment « Bâtiment B »            ← table, location = « Lycée de Tamanui »
           └── Salle « B12 »               ← table, building_id ; location propre seulement si pas de bâtiment
                  └── Poste                ← machines.location vient de l'agent
 ```

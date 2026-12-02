@@ -625,7 +625,7 @@ serveur ne peut désigner que « un poste du domaine », souvent sur un autre si
 ## Emplacement
 
 `location` (YAML) ou `Location` (registre, `REG_SZ`) : où se trouve le poste,
-en texte libre — « Lycée de Taravao ». Vide par défaut, parce que l'agent n'a
+en texte libre — « Lycée de Tamanui ». Vide par défaut, parce que l'agent n'a
 aucun moyen de le deviner. Remonté tel quel à l'enrôlement et **à chaque
 heartbeat**, valeur vide comprise : c'est ce qui permet d'*effacer* côté serveur
 l'emplacement d'un poste déplacé ou dont la GPO a retiré le réglage, là où un

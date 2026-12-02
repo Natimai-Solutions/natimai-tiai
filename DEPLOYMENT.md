@@ -1746,7 +1746,7 @@ log_level: INFO                           # DEBUG logge aussi les heartbeats sil
 proxy_url: direct                         # direct (défaut) | environment | http://proxy:3128
 report_session_username: true             # false = remonter la présence sans le nom
 report_software: true                     # false = inventaire matériel seul, sans les logiciels
-location: ""                              # emplacement du poste ("Lycée de Taravao") ; vide = aucun
+location: ""                              # emplacement du poste ("Lycée de Tamanui") ; vide = aucun
 ```
 
 `defender_full_scan_timeout_seconds` borne une analyse complète Defender : le
