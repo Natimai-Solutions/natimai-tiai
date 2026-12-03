@@ -323,7 +323,7 @@ func TestLocationDefaultsToNoneAndRoundTrips(t *testing.T) {
 		t.Errorf("Location = %q, want none by default", cfg.Location)
 	}
 
-	body := "api_base_url: https://tiai.example.local\nlocation: Lycée de Taravao\n"
+	body := "api_base_url: https://tiai.example.local\nlocation: Lycée de Tamanui\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestLocationDefaultsToNoneAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Location != "Lycée de Taravao" {
+	if cfg.Location != "Lycée de Tamanui" {
 		t.Errorf("Location = %q", cfg.Location)
 	}
 }

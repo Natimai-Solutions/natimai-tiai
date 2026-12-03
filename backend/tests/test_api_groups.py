@@ -475,12 +475,12 @@ async def test_a_group_names_its_scope_for_any_reader(client, db_session):
 
     admin = await _admin(client, db_session)
     bat_id, a101_id, loose_id, gone = (uuid.uuid4() for _ in range(4))
-    db_session.add(Building(id=bat_id, name="Bat A1", location="Papeete"))
+    db_session.add(Building(id=bat_id, name="Bat A1", location="Pahinoa"))
     await db_session.commit()
     db_session.add_all(
         [
             Room(id=a101_id, name="A101", building_id=bat_id),
-            Room(id=loose_id, name="Labo", location="Taravao"),
+            Room(id=loose_id, name="Labo", location="Tamanui"),
             Machine(machine_uuid=str(uuid.uuid4()), location="Faa'a"),
         ]
     )
@@ -519,7 +519,7 @@ async def test_a_group_names_its_scope_for_any_reader(client, db_session):
         {
             "kind": "building",
             "id": str(bat_id),
-            "label": "Bat A1 — Papeete",
+            "label": "Bat A1 — Pahinoa",
             "exists": True,
         },
         {"kind": "room", "id": str(a101_id), "label": "A101 — Bat A1", "exists": True},

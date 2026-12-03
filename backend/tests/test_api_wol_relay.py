@@ -88,39 +88,39 @@ def relay_mode(monkeypatch):
 
 @pytest.fixture
 async def site(client):
-    """Two postes at Taravao on one subnet, a third on another VLAN of the
-    same site, and one at Papeete. The first is the one to wake; it has
+    """Two postes at Tamanui on one subnet, a third on another VLAN of the
+    same site, and one at Pahinoa. The first is the one to wake; it has
     heartbeat once, so its MAC and subnet are known, and is now "off"."""
-    target = await _enroll(client, "m-target", location="Lycée de Taravao")
+    target = await _enroll(client, "m-target", location="Lycée de Tamanui")
     await _heartbeat(
         client,
         target["token"],
-        location="Lycée de Taravao",
+        location="Lycée de Tamanui",
         ip_address="10.4.7.200",
         ip_prefix_length=24,
         mac_address="AA:BB:CC:DD:EE:FF",
     )
-    near = await _enroll(client, "m-near", location="Lycée de Taravao")
+    near = await _enroll(client, "m-near", location="Lycée de Tamanui")
     await _heartbeat(
         client,
         near["token"],
-        location="Lycée de Taravao",
+        location="Lycée de Tamanui",
         ip_address="10.4.7.9",
         ip_prefix_length=24,
     )
-    far = await _enroll(client, "m-far", location="Lycée de Taravao")
+    far = await _enroll(client, "m-far", location="Lycée de Tamanui")
     await _heartbeat(
         client,
         far["token"],
-        location="Lycée de Taravao",
+        location="Lycée de Tamanui",
         ip_address="10.4.8.9",
         ip_prefix_length=24,
     )
-    elsewhere = await _enroll(client, "m-elsewhere", location="Collège de Papeete")
+    elsewhere = await _enroll(client, "m-elsewhere", location="Collège de Pahinoa")
     await _heartbeat(
         client,
         elsewhere["token"],
-        location="Collège de Papeete",
+        location="Collège de Pahinoa",
         ip_address="10.4.7.10",
         ip_prefix_length=24,
     )
@@ -136,7 +136,7 @@ async def test_the_wake_is_queued_and_the_same_subnet_poste_claims_it(
     body = await _wake(client, headers, site["target"]["machine_id"])
     assert body["relayed"] is True
     assert (body["woken"], body["failed"]) == (1, 0)
-    assert "Lycée de Taravao" in body["results"][0]["detail"]
+    assert "Lycée de Tamanui" in body["results"][0]["detail"]
 
     rows = await _commands(client, headers, site["target"]["machine_id"])
     assert [(r["type"], r["status"]) for r in rows] == [("wake_on_lan", "pending")]
@@ -328,7 +328,7 @@ async def test_a_target_without_a_mac_or_a_peer_key_is_refused(
     client, db_session, relay_mode
 ):
     headers = await _admin_headers(client, db_session)
-    no_mac = await _enroll(client, "m-no-mac", location="Lycée de Taravao")
+    no_mac = await _enroll(client, "m-no-mac", location="Lycée de Tamanui")
     orphan = await _enroll(client, "m-orphan")
     await _heartbeat(client, orphan["token"], mac_address="AA:BB:CC:DD:EE:03")
 

@@ -21,10 +21,10 @@ def machine(**kwargs) -> Machine:
 
 def test_location_decides_when_the_target_has_one():
     """A domain spans every site of an académie; a site name does not."""
-    target = machine(location="Lycée de Taravao", domain="natimai.local")
-    assert shares_wire(machine(location="Lycée de Taravao", domain="other"), target)
+    target = machine(location="Lycée de Tamanui", domain="natimai.local")
+    assert shares_wire(machine(location="Lycée de Tamanui", domain="other"), target)
     assert not shares_wire(
-        machine(location="Collège de Papeete", domain="natimai.local"), target
+        machine(location="Collège de Pahinoa", domain="natimai.local"), target
     )
     # A relay that names no site is not on the target's — it is unknown, and
     # unknown does not get to broadcast on the target's behalf.
@@ -34,7 +34,7 @@ def test_location_decides_when_the_target_has_one():
 def test_domain_is_the_fallback_for_a_target_without_a_location():
     target = machine(location=None, domain="natimai.local")
     assert shares_wire(
-        machine(location="Lycée de Taravao", domain="natimai.local"), target
+        machine(location="Lycée de Tamanui", domain="natimai.local"), target
     )
     assert not shares_wire(machine(domain="other.local"), target)
     assert not shares_wire(machine(domain=None), target)
@@ -45,7 +45,7 @@ def test_a_target_with_neither_has_no_peer():
 
 
 def test_a_poste_never_relays_for_itself():
-    target = machine(location="Lycée de Taravao")
+    target = machine(location="Lycée de Tamanui")
     assert not shares_wire(target, target)
 
 
@@ -72,16 +72,16 @@ def test_the_same_subnet_claims_at_once_and_the_rest_of_the_site_waits(monkeypat
     monkeypatch.setattr(settings, "WOL_RELAY_SUBNET_GRACE_SECONDS", 90)
     queued = datetime(2026, 9, 10, 8, 0, tzinfo=UTC)
     target = machine(
-        location="Lycée de Taravao", ip_address="10.4.7.200", ip_prefix_length=24
+        location="Lycée de Tamanui", ip_address="10.4.7.200", ip_prefix_length=24
     )
     near = machine(
-        location="Lycée de Taravao", ip_address="10.4.7.9", ip_prefix_length=24
+        location="Lycée de Tamanui", ip_address="10.4.7.9", ip_prefix_length=24
     )
     far = machine(
-        location="Lycée de Taravao", ip_address="10.4.8.9", ip_prefix_length=24
+        location="Lycée de Tamanui", ip_address="10.4.8.9", ip_prefix_length=24
     )
     elsewhere = machine(
-        location="Collège de Papeete", ip_address="10.4.7.10", ip_prefix_length=24
+        location="Collège de Pahinoa", ip_address="10.4.7.10", ip_prefix_length=24
     )
 
     assert may_claim(near, target, queued_at=queued, now=queued)
@@ -98,10 +98,10 @@ def test_a_zero_grace_removes_the_preference(monkeypatch):
     monkeypatch.setattr(settings, "WOL_RELAY_SUBNET_GRACE_SECONDS", 0)
     queued = datetime(2026, 9, 10, 8, 0, tzinfo=UTC)
     target = machine(
-        location="Lycée de Taravao", ip_address="10.4.7.200", ip_prefix_length=24
+        location="Lycée de Tamanui", ip_address="10.4.7.200", ip_prefix_length=24
     )
     far = machine(
-        location="Lycée de Taravao", ip_address="10.4.8.9", ip_prefix_length=24
+        location="Lycée de Tamanui", ip_address="10.4.8.9", ip_prefix_length=24
     )
     assert may_claim(far, target, queued_at=queued, now=queued)
 

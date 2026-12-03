@@ -1,10 +1,10 @@
 # Tia'i v1.2.1
 
-Cette version corrige les écarts trouvés par les deux passes de vérification de l'audit 2026-11 (13 et 14 novembre 2026). Elle contient une régression de la v1.2.0 corrigée (fichiers de paquet supprimés pendant un dépôt), des constats nouveaux sur l'agent, et des compléments à la plupart des tâches de l'audit. Le détail est dans `dev/plan-audit-2026-11.md` §6.1 et §6.3.
+Cette version corrige les écarts trouvés par les deux passes de vérification de l'audit 2026-11 (13 et 14 novembre 2026). Elle contient une régression de la v1.2.0 corrigée (fichiers de paquet supprimés pendant un dépôt), des constats nouveaux sur l'agent, et des compléments à la plupart des tâches de l'audit. Le détail est dans `internal-docs/tiai/audits/plan-audit-2026-11.md` §6.1 et §6.3.
 
 Elle corrige aussi les défauts relevés par la recette de solidité du 16 novembre 2026 : sept recetteurs ont éprouvé les fonctionnalités existantes sur un banc complet (serveur, console, agent Go réel), avec des requêtes concurrentes, des pannes de réseau et de messagerie, des comptes aux droits réduits et des volumes de parc réalistes. Ces corrections sont décrites au § « Recette de solidité ».
 
-Enfin, elle reprend les limites que l'audit avait acceptées (§6.6 de `dev/plan-audit-2026-11.md`) : sauvegardes chiffrables, verrouillage des essais lents, budgets de sécurité par adresse et par session, état partagé entre processus API, navigation de la fiche calculée par le serveur. Voir § « Limites de l'audit reprises ».
+Enfin, elle reprend les limites que l'audit avait acceptées (§6.6 de `internal-docs/tiai/audits/plan-audit-2026-11.md`) : sauvegardes chiffrables, verrouillage des essais lents, budgets de sécurité par adresse et par session, état partagé entre processus API, navigation de la fiche calculée par le serveur. Voir § « Limites de l'audit reprises ».
 
 Une vérification indépendante de l'ensemble (17 novembre 2026) a ensuite cherché à prendre ces corrections en défaut : sept relecteurs, par reproduction sur le banc, et en retirant les corrections une à une pour voir si un test échouait. Elle a trouvé onze défauts moyens, dont sept introduits par les corrections elles-mêmes, et une quarantaine de défauts mineurs ; tous sont corrigés ici. Voir § « Vérification du 17 novembre ».
 
@@ -289,7 +289,7 @@ Plan : `dev/plan-console-bilingue.md`. Le backend ne rédige plus de phrases pou
 
 ### Vérification du 18 novembre 2026
 
-Une deuxième vérification indépendante a relu les corrections du 17 novembre et la console bilingue (`dev/plan-audit-2026-11.md` §6.8). Corrigé depuis :
+Une deuxième vérification indépendante a relu les corrections du 17 novembre et la console bilingue (`internal-docs/tiai/audits/plan-audit-2026-11.md` §6.8). Corrigé depuis :
 
 - Journal d'audit : la date d'une entrée ouvre son détail (le bouton en bout de ligne sortait de l'écran sur la plupart des écrans et sur téléphone).
 - Une réinitialisation de mot de passe par un administrateur pendant que le titulaire se connecte ne fait plus échouer l'une des deux.
@@ -360,7 +360,7 @@ Clés de registre de l'agent : `DeployMethodAMaxGB` et `DeployCacheMaxGB` (`REG_
 ## Écarts connus
 
 - Le chiffrement des sauvegardes est facultatif : sans `BACKUP_ENCRYPT_RECIPIENT`, les dumps restent en clair sur le serveur, et la copie hors serveur doit alors être chiffrée (`DEPLOYMENT.md` § « Sauvegardes et restauration »).
-- L'emplacement et l'OU d'un poste restent déclarés par l'agent (S19, S20) ; les autres limites acceptées sont listées dans `dev/plan-audit-2026-11.md` §6.4.
+- L'emplacement et l'OU d'un poste restent déclarés par l'agent (S19, S20) ; les autres limites acceptées sont listées dans `internal-docs/tiai/audits/plan-audit-2026-11.md` §6.4.
 
 ## Migrations
 

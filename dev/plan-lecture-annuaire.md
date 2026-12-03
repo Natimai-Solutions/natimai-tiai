@@ -4,7 +4,7 @@
 > 2026-11-21, §10). Restent le mode `ldap` (client LDAP du serveur) et L4
 > (relais Wake-on-LAN vérifiés), côté serveur seulement. Rédigé le 2026-11-16,
 > décisions du 2026-11-18 au §9. Répond aux constats S19 et S20 de l'audit 2026-11, acceptés en limite
-> au §6.4 de `plan-audit-2026-11.md` (« Emplacement et annuaire déclaratifs »).
+> au §6.4 de `internal-docs/tiai/audits/plan-audit-2026-11.md` (« Emplacement et annuaire déclaratifs »).
 >
 > Objectif : que l'emplacement d'un poste, son OU et l'attribut *Emplacement*
 > de son objet ordinateur ne soient plus **crus sur parole** quand ils décident

@@ -56,7 +56,7 @@
     chaque nouvelle release, en meme temps que le binaire depose.
 
 .PARAMETER Location
-    Emplacement du poste, en texte libre ("Lycee de Taravao"), ecrit dans
+    Emplacement du poste, en texte libre ("Lycee de Tamanui"), ecrit dans
     HKLM\SOFTWARE\Tiai\Location. Une GPO liee a l'OU d'un site le pose sur
     tous ses postes. Laisse vide, la valeur registre n'est pas touchee.
     Pour retirer un emplacement pose auparavant, passer -ClearLocation.
@@ -91,7 +91,7 @@
 
 .EXAMPLE
     # GPO liee a l'OU d'un site : chaque poste remonte son emplacement.
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\natimai.local\NETLOGON\Tiai\Install-TiaiAgent.ps1 -SourceExe \\natimai.local\NETLOGON\Tiai\tiai-agent.exe -ApiBaseUrl https://tiai.natimai.local -Location "Lycee de Taravao"
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\natimai.local\NETLOGON\Tiai\Install-TiaiAgent.ps1 -SourceExe \\natimai.local\NETLOGON\Tiai\tiai-agent.exe -ApiBaseUrl https://tiai.natimai.local -Location "Lycee de Tamanui"
 
 .EXAMPLE
     # Parc ou le nom de l'utilisateur ne doit pas remonter au serveur.

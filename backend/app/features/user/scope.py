@@ -9,7 +9,7 @@ this module still is. An account's scope is the union of its groups':
 * otherwise they see the machines matching at least one of their groups' rows.
 
 The scope is per account, not per permission. A member of an unrestricted
-read-only group and of a "Technicians — Taravao" group sees the whole parc and
+read-only group and of a "Technicians — Tamanui" group sees the whole parc and
 can act on all of it as far as their permissions go: to confine somebody to a
 site, every group they belong to must be restricted. That is the rule the
 console states next to the scope editor, because it is the one a finer model

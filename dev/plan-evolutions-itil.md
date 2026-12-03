@@ -1,8 +1,8 @@
 # Évolutions inspirées d'ITIL et des autres plateformes : document de travail
 
-> **📝 Document de travail — 2026-11-19, révisé le 2026-11-20. ✅ C1 (alertes), C2 (actifs), C3 (planifications) et C4 (signalements) livrés le 2026-11-20, C5 (conformité) et C6 (licences) le 2026-11-24, C7 (second facteur, connexion par l'annuaire), C8 (webhooks, jetons d'API), C9 (tendances, indicateurs, pannes récurrentes), C10 (approbation à deux des actions de masse) et C11 (pièces jointes du journal, procédures par modèle) le 2026-11-25 — les onze chantiers sont livrés ; détail et écarts dans `plan-second-facteur-oidc.md`, `plan-webhooks-jetons.md`, `plan-tendances-indicateurs.md`, `plan-approbation-masse.md` et `plan-procedures-pieces-jointes.md` ; écarts en §8.** Il porte sur les fonctionnalités propres à la console. Le fonctionnement avec GLPI, décidé le 2026-11-20, est mis de côté dans son propre document, `plan-connecteur-glpi.md`. Il ordonne onze chantiers, donne pour chacun le cadrage, l'esquisse technique et les jalons, et liste en §6 les décisions à prendre avant de coder. Conformément à l'usage du dépôt, chaque chantier retenu aura son propre `plan-*.md` détaillé au moment de l'ouvrir ; celui-ci sert à choisir et à ordonner.
+> **📝 Document de travail — 2026-11-19, révisé le 2026-11-20. ✅ C1 (alertes), C2 (actifs), C3 (planifications) et C4 (signalements) livrés le 2026-11-20, C5 (conformité) et C6 (licences) le 2026-11-24, C7 (second facteur, connexion par l'annuaire), C8 (webhooks, jetons d'API), C9 (tendances, indicateurs, pannes récurrentes), C10 (approbation à deux des actions de masse) et C11 (pièces jointes du journal, procédures par modèle) le 2026-11-25 — les onze chantiers sont livrés ; détail et écarts dans `plan-second-facteur-oidc.md`, `plan-webhooks-jetons.md`, `plan-tendances-indicateurs.md`, `plan-approbation-masse.md` et `plan-procedures-pieces-jointes.md` ; écarts en §8.** Il porte sur les fonctionnalités propres à la console. Le fonctionnement avec GLPI, décidé le 2026-11-20, est mis de côté dans son propre document, `internal-docs/tiai/chantiers/plan-connecteur-glpi.md`. Il ordonne onze chantiers, donne pour chacun le cadrage, l'esquisse technique et les jalons, et liste en §6 les décisions à prendre avant de coder. Conformément à l'usage du dépôt, chaque chantier retenu aura son propre `plan-*.md` détaillé au moment de l'ouvrir ; celui-ci sert à choisir et à ordonner.
 
-> Origine : comparaison avec GLPI, Snipe-IT, Lansweeper, Intune, PDQ Deploy, Action1, NinjaOne et Tactical RMM, relue au travers des pratiques ITIL 4. Les estimations sont des ordres de grandeur en jours de développement, tests et documentation compris, validation sur poste réel non comprise.
+> Ce document garde la conception des onze chantiers, relue au travers des pratiques ITIL 4. Le cadrage d'origine (comparaison avec les autres plateformes, estimations de charge) est un document interne : `internal-docs/tiai/chantiers/plan-evolutions-itil-cadrage.md`.
 
 ---
 
@@ -10,21 +10,21 @@
 
 Trois critères, dans cet ordre : la valeur immédiate pour un technicien de terrain, le coût (un chantier sans modification de l'agent passe avant un chantier qui impose un redéploiement par GPO), et les dépendances entre chantiers.
 
-| Rang | Chantier | Pratique ITIL | Agent modifié | Estimation | Dépend de |
-|---|---|---|---|---|---|
-| 1 | **C1 — Règles d'alerte** sur les données déjà collectées | Surveillance et gestion des événements | Non | 5 j | — |
-| 2 | **C2 — Cycle de vie des actifs** (achat, garantie, statut, étiquette QR) | Gestion des actifs informatiques | Non | 8 j | — |
-| 3 | **C3 — Planification, fenêtres et anneaux** | Gestion des déploiements, habilitation des changements | Non (à confirmer, §3.3) | 11 j | — |
-| 4 | **C4 — Signalement par l'utilisateur** | Gestion des incidents, centre de services | Non | 6 j | C2 (QR) |
-| 5 | **C5 — Conformité des postes et mises à jour tierces** | Sécurité de l'information, gestion des déploiements | **Oui** | 9 j | C1 |
-| 6 | **C6 — Licences logicielles** | Gestion des actifs logiciels | Non | 4 j | C1 (logiciels interdits) |
-| 7 | **C7 — Second facteur et connexion par l'annuaire** | Sécurité de l'information | Non | 6 j | — |
-| 8 | **C8 — Webhooks et jetons d'API** | Intégration | Non | 5 j | C1 |
-| 9 | **C9 — Tendances, indicateurs et pannes récurrentes** | Mesure et rapports, gestion des problèmes | Non | 6 j | C1, C4 |
-| 10 | **C10 — Approbation à deux des actions de masse** | Habilitation des changements | Non | 3 j | C3 |
-| 11 | **C11 — Procédures et pièces jointes** | Gestion des connaissances | Non | 4 j | — |
+| Chantier | Pratique ITIL | Agent modifié | Dépend de |
+|---|---|---|---|
+| **C1 — Règles d'alerte** sur les données déjà collectées | Surveillance et gestion des événements | Non | — |
+| **C2 — Cycle de vie des actifs** (achat, garantie, statut, étiquette QR) | Gestion des actifs informatiques | Non | — |
+| **C3 — Planification, fenêtres et anneaux** | Gestion des déploiements, habilitation des changements | Non (à confirmer, §3.3) | — |
+| **C4 — Signalement par l'utilisateur** | Gestion des incidents, centre de services | Non | C2 (QR) |
+| **C5 — Conformité des postes et mises à jour tierces** | Sécurité de l'information, gestion des déploiements | **Oui** | C1 |
+| **C6 — Licences logicielles** | Gestion des actifs logiciels | Non | C1 (logiciels interdits) |
+| **C7 — Second facteur et connexion par l'annuaire** | Sécurité de l'information | Non | — |
+| **C8 — Webhooks et jetons d'API** | Intégration | Non | C1 |
+| **C9 — Tendances, indicateurs et pannes récurrentes** | Mesure et rapports, gestion des problèmes | Non | C1, C4 |
+| **C10 — Approbation à deux des actions de masse** | Habilitation des changements | Non | C3 |
+| **C11 — Procédures et pièces jointes** | Gestion des connaissances | Non | — |
 
-Total : environ 67 jours. Les quatre premiers (30 j) forment le lot prioritaire ; le reste se prend à l'unité.
+Les quatre premiers forment le lot prioritaire ; le reste se prend à l'unité.
 
 **Pourquoi C1 d'abord, alors que le cycle de vie des actifs est le manque le plus visible** : C1 n'ajoute aucune donnée à saisir et aucune collecte — tout est déjà en base — et il crée la table d'alertes que C2 (fin de garantie), C5 (contrôle non conforme), C6 (logiciel interdit) et C8 (événements à émettre) réutilisent.
 
@@ -46,7 +46,7 @@ Rien de nouveau ici : ce sont les invariants du produit, rappelés parce que cha
 | Fusion de postes | Toute table qui référence `machines.id` dit ce que `merge_into` en fait (réattribuer ou abandonner), avec un test. |
 | Agent | Un champ nouveau est facultatif des deux côtés : un vieil agent doit continuer à fonctionner avec un serveur récent, et inversement. |
 | Migrations | La dernière est `0047_room_texts` ; les numéros ci-dessous sont indicatifs. |
-| GLPI plus tard | Le connecteur GLPI est mis de côté (`plan-connecteur-glpi.md`). En attendant, C2 et C4 ne ferment pas la porte : la saisie des actifs et la création d'une vérification depuis un signalement passent chacune par une seule fonction, que le connecteur pourra rediriger. |
+| GLPI plus tard | Le connecteur GLPI est mis de côté (`internal-docs/tiai/chantiers/plan-connecteur-glpi.md`). En attendant, C2 et C4 ne ferment pas la porte : la saisie des actifs et la création d'une vérification depuis un signalement passent chacune par une seule fonction, que le connecteur pourra rediriger. |
 
 ---
 
@@ -91,12 +91,12 @@ Plus une colonne `machines.wu_reboot_required_since` : `wu_reboot_required` est 
 
 **Jalons.**
 
-| Jalon | Contenu | Durée |
-|---|---|---|
-| A1 | Table, catalogue des règles, tâche d'évaluation, ouverture et résolution, purge. Les cinq règles sans donnée de référence. | 2 j |
-| A2 | Résumé quotidien, e-mail immédiat, vérification automatique. | 1 j |
-| A3 | Console : fiche, filtre, Paramètres. | 1,5 j |
-| A4 | `os_unsupported` et `forbidden_software`. | 0,5 j |
+| Jalon | Contenu |
+|---|---|
+| A1 | Table, catalogue des règles, tâche d'évaluation, ouverture et résolution, purge. Les cinq règles sans donnée de référence. |
+| A2 | Résumé quotidien, e-mail immédiat, vérification automatique. |
+| A3 | Console : fiche, filtre, Paramètres. |
+| A4 | `os_unsupported` et `forbidden_software`. |
 
 ### 3.2 C2 — Cycle de vie des actifs
 
@@ -119,13 +119,13 @@ Plus une colonne `machines.wu_reboot_required_since` : `wu_reboot_required` est 
 
 **Jalons.**
 
-| Jalon | Contenu | Durée |
-|---|---|---|
-| B1 | Table, API, onglet de la fiche, filtres, export, fusion de postes. | 2,5 j |
-| B2 | Import Excel/CSV avec aperçu. | 1,5 j |
-| B3 | Jeton public, planche d'étiquettes QR. | 1 j |
-| B4 | Indicateur Windows 11, âge par date d'achat, vue « à renouveler ». | 1 j |
-| B5 | Matériels sans agent. | 2 j |
+| Jalon | Contenu |
+|---|---|
+| B1 | Table, API, onglet de la fiche, filtres, export, fusion de postes. |
+| B2 | Import Excel/CSV avec aperçu. |
+| B3 | Jeton public, planche d'étiquettes QR. |
+| B4 | Indicateur Windows 11, âge par date d'achat, vue « à renouveler ». |
+| B5 | Matériels sans agent. |
 
 ### 3.3 C3 — Planification, fenêtres et anneaux
 
@@ -151,13 +151,13 @@ Plus une colonne `machines.wu_reboot_required_since` : `wu_reboot_required` est 
 
 **Jalons.**
 
-| Jalon | Contenu | Durée |
-|---|---|---|
-| P1 | Table, tâche d'échéance avec réservation (deux workers ne doivent pas exécuter deux fois), revérification des droits, audit, expiration propre. | 3 j |
-| P2 | Console : page Planifications, création depuis une salle et depuis la liste, historique des exécutions. | 2,5 j |
-| P3 | « Réveiller d'abord », « éteindre ensuite », garde sur la session ouverte. | 1,5 j |
-| P4 | Plages interdites. | 1 j |
-| P5 | Anneaux de déploiement. | 3 j |
+| Jalon | Contenu |
+|---|---|
+| P1 | Table, tâche d'échéance avec réservation (deux workers ne doivent pas exécuter deux fois), revérification des droits, audit, expiration propre. |
+| P2 | Console : page Planifications, création depuis une salle et depuis la liste, historique des exécutions. |
+| P3 | « Réveiller d'abord », « éteindre ensuite », garde sur la session ouverte. |
+| P4 | Plages interdites. |
+| P5 | Anneaux de déploiement. |
 
 ### 3.4 C4 — Signalement par l'utilisateur
 
@@ -176,11 +176,11 @@ Plus une colonne `machines.wu_reboot_required_since` : `wu_reboot_required` est 
 
 **Jalons.**
 
-| Jalon | Contenu | Durée |
-|---|---|---|
-| S1 | Priorité, catégorie et échéance sur les vérifications ; « Mes tâches » triées en conséquence. | 1,5 j |
-| S2 | Table des signalements, point d'entrée public, limitation de débit, réglage. | 2 j |
-| S3 | Formulaire public (deux langues), file de tri, droit `report`. | 2,5 j |
+| Jalon | Contenu |
+|---|---|
+| S1 | Priorité, catégorie et échéance sur les vérifications ; « Mes tâches » triées en conséquence. |
+| S2 | Table des signalements, point d'entrée public, limitation de débit, réglage. |
+| S3 | Formulaire public (deux langues), file de tri, droit `report`. |
 
 ---
 
@@ -188,40 +188,40 @@ Plus une colonne `machines.wu_reboot_required_since` : `wu_reboot_required` est 
 
 Cadrage plus court : chacun sera détaillé au moment de l'ouvrir.
 
-### 4.1 C5 — Conformité des postes et mises à jour tierces *(9 j, agent modifié)*
+### 4.1 C5 — Conformité des postes et mises à jour tierces *(agent modifié)*
 
 - **Conformité** : une liste fermée de contrôles, affichée « 7 sur 9 » plutôt qu'en score pondéré, parce qu'une note ne dit pas quoi corriger. Sans toucher l'agent : volume système chiffré, Secure Boot, TPM, antivirus actif et à jour, correctifs en attente, redémarrage en attente, système pris en charge, agent à jour. Avec une nouvelle collecte : état des trois profils du pare-feu, et membres du groupe Administrateurs local — ce dernier contient des noms de comptes, donc un interrupteur à la source comme `ReportSessionUsername`.
 - **Mises à jour tierces** : l'agent sait installer par winget (`agent/internal/deploy/deploy.go`) et reconnaît déjà le code « aucune mise à jour applicable ». Il manque la remontée des mises à jour *disponibles* et un taux de conformité par logiciel. À valider sur poste réel avant tout : le comportement de `winget upgrade` sous `LocalSystem`, et son coût.
 - **Hors périmètre** : le croisement de l'inventaire avec les CVE. Il demande une base de correspondance entre noms de logiciels et identifiants de vulnérabilités, une source externe à interroger depuis un serveur aujourd'hui sans sortie Internet obligatoire, et produit beaucoup de faux positifs. À reprendre seul, plus tard.
 
-### 4.2 C6 — Licences logicielles *(4 j)*
+### 4.2 C6 — Licences logicielles
 
 Une table `licenses` : logiciel (lié à une ou plusieurs entrées du catalogue `Software`), nombre de postes couverts, échéance, fournisseur, référence. **Jamais la clé elle-même.** La page Logiciels affiche « 32 installations pour 30 licences » ; le dépassement et l'échéance proche deviennent des règles de C1. La liste des logiciels interdits est celle de C1.
 
-### 4.3 C7 — Second facteur et connexion par l'annuaire *(6 j)*
+### 4.3 C7 — Second facteur et connexion par l'annuaire
 
-- **Second facteur TOTP** (3 j) : enrôlement depuis « Mon compte », codes de secours, obligation réglable par groupe. Il s'insère avant la création de la session (`auth_session`) ; la réponse de connexion ne doit pas dire si le compte a un second facteur avant que le mot de passe soit bon, pour garder la connexion sans fuite d'information.
-- **OpenID Connect** (3 j), Entra ID en premier : correspondance entre groupes de l'annuaire et groupes de Tia'i, et au moins un compte local conservé pour le cas où le fournisseur d'identité est injoignable.
+- **Second facteur TOTP** : enrôlement depuis « Mon compte », codes de secours, obligation réglable par groupe. Il s'insère avant la création de la session (`auth_session`) ; la réponse de connexion ne doit pas dire si le compte a un second facteur avant que le mot de passe soit bon, pour garder la connexion sans fuite d'information.
+- **OpenID Connect**, Entra ID en premier : correspondance entre groupes de l'annuaire et groupes de Tia'i, et au moins un compte local conservé pour le cas où le fournisseur d'identité est injoignable.
 - Une authentification LDAP directe est possible avec la configuration de `plan-lecture-annuaire.md`, mais OIDC apporte le second facteur de l'établissement sans le réécrire.
 
-### 4.4 C8 — Webhooks et jetons d'API *(5 j)*
+### 4.4 C8 — Webhooks et jetons d'API
 
 - **Webhooks sortants** : menace détectée, alerte ouverte ou résolue, vérification créée ou close, commande échouée. Même garantie que les e-mails — une file en base et des réessais, sur le modèle de `notification/outbox.py`. Corps signé (HMAC), et contrôle de la destination : un webhook est un moyen de faire émettre des requêtes au serveur vers son propre réseau.
 - **Jetons d'API personnels** : liés à un compte, limités à ses droits et à sa portée, en lecture seule par défaut, révocables, à durée de vie bornée, journalisés.
 - Teams et Mattermost ne sont que deux formats de webhook.
 
-### 4.5 C9 — Tendances, indicateurs et pannes récurrentes *(6 j)*
+### 4.5 C9 — Tendances, indicateurs et pannes récurrentes
 
 - **Tendances** : le tableau de bord est un instantané. Une tâche quotidienne enregistre les compteurs de `/stats/overview` ; une courbe montre le parc sur douze mois. Question ouverte : un instantané global ne respecte pas la portée d'un groupe limité — il faut le tenir par bâtiment, ou réserver la vue aux comptes sans limite.
 - **Indicateurs** : délai de clôture des vérifications, part des maintenances faites à l'heure, taux de réussite des commandes et des déploiements.
 - **Pannes récurrentes** : les interventions de type `incident` regroupées par modèle (`hw_model`) et par salle. « Douze pannes en un an sur le même modèle » est une information d'achat.
 - Rapport périodique en Excel d'abord (le générateur existe, `api/xlsx_export.py`), PDF seulement si demandé.
 
-### 4.6 C10 — Approbation à deux des actions de masse *(3 j)*
+### 4.6 C10 — Approbation à deux des actions de masse
 
 Au-delà de N postes, une commande à risque attend l'accord d'un second compte qui détient le même droit. Désactivée par défaut : dans un établissement à un seul administrateur, elle bloquerait tout. Se pose sur les planifications et les anneaux de C3.
 
-### 4.7 C11 — Procédures et pièces jointes *(4 j)*
+### 4.7 C11 — Procédures et pièces jointes
 
 - Pièces jointes sur une intervention (photo d'une panne, bon de réparation), stockées par empreinte comme les fichiers de paquets (`package/storage.py`), avec taille et types bornés.
 - Notes de procédure par modèle de poste, affichées sur la fiche de tous les postes de ce modèle (« sur ce modèle, le BIOS s'ouvre par F10 »).
@@ -241,7 +241,7 @@ Au-delà de N postes, une commande à risque attend l'accord d'un second compte 
 
 ## 6. Décisions à prendre
 
-1. ~~Outil de tickets existant ?~~ **Tranché le 2026-11-20** : Tia'i fonctionnera seul ou avec GLPI ; le connecteur est reporté (`plan-connecteur-glpi.md`).
+1. ~~Outil de tickets existant ?~~ **Tranché le 2026-11-20** : Tia'i fonctionnera seul ou avec GLPI ; le connecteur est reporté (`internal-docs/tiai/chantiers/plan-connecteur-glpi.md`).
 2. **Exposition de la console.** « Interne » veut dire que l'adresse de la console n'est joignable que depuis le réseau de l'établissement — son réseau local, ou un réseau qui y est relié par VPN —, même si le serveur est hébergé ailleurs. « Exposée » veut dire joignable depuis n'importe quelle connexion Internet. La documentation actuelle suppose la première (`plan-projet-tiai.md` §8). Si la console doit devenir joignable de l'extérieur, C7 passe avant C4.
 3. ~~Actifs : table distincte ou colonnes ?~~ **Tranché le 2026-11-20** : table distincte `assets`.
 4. ~~Droits sur les actifs.~~ **Tranché le 2026-11-20** : ressource `asset` à part, accordée par défaut aux seuls administrateurs.
