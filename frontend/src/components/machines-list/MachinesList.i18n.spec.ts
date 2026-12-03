@@ -236,8 +236,8 @@ describe('MachinesTable in English', () => {
         id: 'a',
         hostname: 'PC-01',
         room_name: 'B12',
-        location: 'Papeete',
-        room_location: 'Taravao',
+        location: 'Pahinoa',
+        room_location: 'Tamanui',
         location_mismatch: true,
         check_open: true,
         check_assigned_to: 'Alice',
@@ -250,7 +250,7 @@ describe('MachinesTable in English', () => {
         .find((i) => i.props('name') === icon)!
         .findComponent(QTooltip);
     expect(await tooltipText(tooltipOf('wrong_location'))).toBe(
-      'Location differs: the agent declares “Papeete”, the room is in “Taravao”',
+      'Location differs: the agent declares “Pahinoa”, the room is in “Tamanui”',
     );
     await flushPromises();
     expect(await tooltipText(tooltipOf('fact_check'))).toBe('Check requested, assigned to Alice');

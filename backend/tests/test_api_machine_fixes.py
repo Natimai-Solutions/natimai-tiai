@@ -1052,7 +1052,7 @@ async def test_a_second_relayed_wake_says_since_how_long(
     monkeypatch.setattr(settings, "WOL_RELAY_ENABLED", True)
     monkeypatch.setattr(settings, "WOL_RELAY_MIN_AGE_MINUTES", 0)
     headers = await _admin(client, db_session)
-    site = {"location": "Lycée de Taravao", "agent_version": "1.2.0"}
+    site = {"location": "Lycée de Tamanui", "agent_version": "1.2.0"}
     target = await _enroll(client, "m-wake-target", **site)
     relay = await _enroll(client, "m-wake-relay", **site)
     for enrolled, mac, ip in (

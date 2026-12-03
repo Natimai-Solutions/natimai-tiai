@@ -53,7 +53,7 @@ gère naturellement les postes éteints.
   voisin** : le premier poste allumé du même emplacement à contacter le serveur
   émet le paquet magique à sa place.
 - **Emplacements, bâtiments et salles** — chaque agent peut déclarer où se
-  trouve son poste (« Lycée de Taravao »), par sa configuration ou par le
+  trouve son poste (« Lycée de Tamanui »), par sa configuration ou par le
   registre, donc par GPO. La liste des postes se filtre et se trie par
   emplacement, une commande peut viser tout un site, et c'est ce qui dit au
   relais Wake-on-LAN quel poste est sur le bon fil. La console range ensuite
@@ -264,7 +264,7 @@ l'exécution est figée dans le binaire de l'agent.
 | Tendances, indicateurs, pannes récurrentes, rapport Excel | 🟢 Livré |
 | Approbation à deux des actions de masse | 🟢 Livré |
 | Pièces jointes du journal, procédures par modèle | 🟢 Livré |
-| Connecteur GLPI | ⏸️ Reporté — [plan-connecteur-glpi.md](dev/plan-connecteur-glpi.md) |
+| Connecteur GLPI | ⏸️ Reporté |
 
 ## Téléchargement
 
@@ -408,10 +408,10 @@ une issue publique.
   projet, pour qui veut le détail des choix techniques — dont
   [plan-salles-maintenance-interventions.md](dev/plan-salles-maintenance-interventions.md)
   pour les groupes de droits, les salles, les vérifications, la maintenance et
-  l'historique des interventions, et
-  [plan-audit-2026-11.md](dev/plan-audit-2026-11.md) pour l'audit sécurité,
-  bugs et UI/UX de novembre 2026 et les corrections qui en découlent, par
-  ordre de priorité.
+  l'historique des interventions. Les rapports d'audit, les chantiers non
+  livrés et le reste à faire n'y sont pas : ils sont tenus dans un dépôt
+  privé (`internal-docs`, dossier `tiai/`), que ces documents citent par
+  son chemin.
 
 ## Licence
 

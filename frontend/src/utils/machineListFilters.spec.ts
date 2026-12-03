@@ -23,7 +23,7 @@ function everything(): MachineFilters {
   return {
     search: 'pc-12',
     domain: 'CORP',
-    location: 'Papeete',
+    location: 'Pahinoa',
     building: 'b-1',
     room: 'r-1',
     mismatch: 'true',
@@ -73,7 +73,7 @@ describe('machineFiltersToQuery / machineFiltersFromQuery', () => {
     expect(query).toEqual({
       search: 'pc-12',
       domain: 'CORP',
-      location: 'Papeete',
+      location: 'Pahinoa',
       building: 'b-1',
       room: 'r-1',
       location_mismatch: 'true',
@@ -232,7 +232,7 @@ describe('machineFilterChips', () => {
 
   it('labels each chip like the dropdown entry that set it, in the panel order', () => {
     const options = initialFleetOptions();
-    options.location.push({ label: 'Papeete (40)', value: 'Papeete' });
+    options.location.push({ label: 'Pahinoa (40)', value: 'Pahinoa' });
     options.agent.push({ label: 'Agent obsolète (3)', value: AGENT_OUTDATED });
     const chips = machineFilterChips(
       { ...everything(), agent: AGENT_OUTDATED, usageAbove: null },
@@ -280,7 +280,7 @@ describe('machineFilterChips', () => {
     expect(label('wingetOutdated')).toBe('Mise à jour winget en attente : Mozilla.Firefox');
     expect(label('licenseId')).toBe('Logiciels d’une licence');
     expect(label('alert')).toBe('Alerte : Disque système presque plein');
-    expect(label('location')).toBe('Papeete (40)');
+    expect(label('location')).toBe('Pahinoa (40)');
     expect(label('agent')).toBe('Agent obsolète (3)');
     // A value its list does not (yet) hold reads as itself rather than blank.
     expect(label('antivirus')).toBe('ESET');
@@ -384,7 +384,7 @@ describe('unmatchedExactFilters', () => {
       value: 'Kaspersky Endpoint Security',
     });
     options.os.push({ label: 'Windows 11 Pro 23H2 (30)', value: 'Windows 11 Pro 23H2' });
-    options.location.push({ label: 'Papeete (40)', value: 'Papeete' });
+    options.location.push({ label: 'Pahinoa (40)', value: 'Pahinoa' });
     options.agent.push(
       { label: 'Agent obsolète (3)', value: AGENT_OUTDATED },
       { label: 'Agent 1.2.1 (40)', value: '1.2.1' },
@@ -422,7 +422,7 @@ describe('unmatchedExactFilters', () => {
       model: 'OptiPlex 7010',
       antivirus: 'Kaspersky Endpoint Security',
       os: 'Windows 11 Pro 23H2',
-      location: 'Papeete',
+      location: 'Pahinoa',
       agent: AGENT_OUTDATED,
     };
     expect(unmatchedExactFilters(f, loaded())).toEqual([]);

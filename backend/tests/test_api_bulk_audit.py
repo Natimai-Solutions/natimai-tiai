@@ -31,9 +31,9 @@ def test_each_filter_is_described():
 
     assert _target(target_all=True) == {"target": "all"}
     assert _target(target_domain="LYCEE") == {"target": "domain", "domain": "LYCEE"}
-    assert _target(target_location="Taravao") == {
+    assert _target(target_location="Tamanui") == {
         "target": "location",
-        "location": "Taravao",
+        "location": "Tamanui",
     }
     assert _target(target_status=MachineStatus.OUTDATED) == {
         "target": "status",
@@ -144,15 +144,15 @@ async def test_skipped_postes_are_counted(client, db_session):
     """A poste that already has the command open gets no row — the entry is
     the only place that says it was part of the request."""
     headers = await _admin_headers(client, db_session)
-    a = await _enroll(client, "bulk-skip-a", location="Taravao")
-    await _enroll(client, "bulk-skip-b", location="Taravao")
+    a = await _enroll(client, "bulk-skip-a", location="Tamanui")
+    await _enroll(client, "bulk-skip-b", location="Tamanui")
     await _send(client, headers, type="full_scan", machine_ids=[a["machine_id"]])
 
-    await _send(client, headers, type="full_scan", target_location="Taravao")
+    await _send(client, headers, type="full_scan", target_location="Tamanui")
 
     [entry] = await _entries(client, headers, "command.bulk")
     assert entry["details"]["target"] == "location"
-    assert entry["details"]["location"] == "Taravao"
+    assert entry["details"]["location"] == "Tamanui"
     assert (entry["details"]["created"], entry["details"]["skipped"]) == (1, 1)
 
 
