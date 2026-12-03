@@ -45,9 +45,9 @@ describe('rooms service', () => {
   it('patches and deletes buildings by id', async () => {
     vi.mocked(api.patch).mockResolvedValue({ data: {} });
     vi.mocked(api.delete).mockResolvedValue({ data: undefined });
-    await updateBuilding('b-1', { location: 'Taravao' });
+    await updateBuilding('b-1', { location: 'Tamanui' });
     await deleteBuilding('b-1');
-    expect(api.patch).toHaveBeenCalledWith('/buildings/b-1', { location: 'Taravao' });
+    expect(api.patch).toHaveBeenCalledWith('/buildings/b-1', { location: 'Tamanui' });
     expect(api.delete).toHaveBeenCalledWith('/buildings/b-1');
   });
 

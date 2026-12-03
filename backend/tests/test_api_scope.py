@@ -615,7 +615,7 @@ async def test_a_group_carries_its_scope(client, db_session):
         "/api/v1/groups",
         headers=t.admin,
         json={
-            "name": "Taravao",
+            "name": "Tamanui",
             "permissions": ["machine:read"],
             "scope": {"locations": [SITE_A]},
         },

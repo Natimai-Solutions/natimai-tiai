@@ -88,7 +88,7 @@
     <Property Id="REPORTLOCALADMINS" Secure="yes" />
     <Property Id="REPORTWINGETPACKAGES" Secure="yes" />
     <Property Id="INVENTORYCOLLECTINTERVALSECONDS" Secure="yes" />
-    <!-- Emplacement du poste, texte libre ("Lycée de Taravao") : ce par quoi la
+    <!-- Emplacement du poste, texte libre ("Lycée de Tamanui") : ce par quoi la
          console filtre le parc, et ce qui désigne un relais Wake-on-LAN. -->
     <Property Id="LOCATION" Secure="yes" />
     <!-- 1 ou 0 (DWORD). 1 = accepter une APIBASEURL en http:// : sans lui,

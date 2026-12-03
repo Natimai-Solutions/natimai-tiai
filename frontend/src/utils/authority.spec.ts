@@ -21,11 +21,11 @@ function group(id: string, over: Partial<Group> = {}): Group {
 const admins = group('admins', { is_admin: true, builtin_key: 'admin' });
 const managers = group('managers', {
   permissions: ['user:read', 'user:write', 'machine:read'],
-  scope: { locations: ['Papeete'], buildings: [], rooms: [] },
+  scope: { locations: ['Pahinoa'], buildings: [], rooms: [] },
 });
 const techs = group('techs', {
   permissions: ['machine:read', 'command:execute'],
-  scope: { locations: ['Papeete'], buildings: [], rooms: [] },
+  scope: { locations: ['Pahinoa'], buildings: [], rooms: [] },
 });
 const everywhere = group('everywhere', { permissions: ['machine:read'], scope: null });
 const all = [admins, managers, techs, everywhere];

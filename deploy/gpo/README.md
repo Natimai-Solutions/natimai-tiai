@@ -70,7 +70,7 @@ est écrit au démarrage suivant du poste, et l'agent l'applique au démarrage d
 son service qui suit (§4), sans réinstallation.
 
 Pour un parc **multi-sites**, lier une GPO par site (ou un filtre WMI) et ajouter
-`-Location "Lycée de Taravao"` : chaque poste remonte alors son emplacement, la
+`-Location "Lycée de Tamanui"` : chaque poste remonte alors son emplacement, la
 console filtre le parc par site, et le réveil Wake-on-LAN relayé sait quel poste
 voisin solliciter (DEPLOYMENT.md, « Réveil des postes », point 4). Sans le
 paramètre, la valeur registre n'est pas touchée ; `-ClearLocation` la retire.

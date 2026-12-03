@@ -66,7 +66,7 @@ class CreateCommands(BaseModel):
     machine_ids: list[uuid.UUID] | None = None
     target_all: bool = False
     target_domain: str | None = None
-    # A site, as the agents report it: "every poste of Taravao". Exact, like
+    # A site, as the agents report it: "every poste of Tamanui". Exact, like
     # the domain.
     target_location: str | None = None
     target_status: MachineStatus | None = None
