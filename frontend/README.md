@@ -4,6 +4,9 @@ SPA Quasar / Vue 3 autonome (TypeScript). Sert la console de supervision.
 
 ## Dév
 
+npm 11 ou plus récent est requis (`npm install -g npm@11` avec Node 22, qui
+livre npm 10) : `package-lock.json` est écrit par npm 11, et npm 10 le refuse.
+
 ```bash
 cd frontend
 npm install          # exécute aussi `quasar prepare`

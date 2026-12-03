@@ -76,6 +76,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
+      # npm 11, comme la CI : le verrou est écrit par npm 11 (Dependabot), et
+      # npm 10 y lit mal les marqueurs `dev` — `--omit=dev` compterait alors
+      # des dépendances de développement.
+      - run: npm install -g npm@11
       # Lit le lockfile, sans rien installer.
       - run: npm audit --omit=dev --audit-level=moderate
 
