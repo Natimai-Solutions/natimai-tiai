@@ -329,7 +329,7 @@ async def test_the_thresholds_are_kept_and_their_changes_reported(
         "compliance.unencrypted_scope",
     }
 
-    resp = await client.get("/api/v1/stats/trends?months=1", headers=admin)
+    resp = await client.get("/api/v1/stats/trends?months=2", headers=admin)
     assert resp.status_code == 200, resp.text
     changes = {
         (c["key"], c["before"], c["after"]) for c in resp.json()["policy_changes"]
@@ -382,6 +382,8 @@ async def test_trends_need_machine_read(client, db_session):
     ).status_code == 403
 
 
+# Two months, not one: the period is in calendar months, and on the first two
+# days of a month the photo of two days ago belongs to the month before.
 async def test_trends_gaps_zeros_and_keys(client, db_session):
     today = await _utc(db_session)
     admin = await _admin(client, db_session)
@@ -394,7 +396,7 @@ async def test_trends_gaps_zeros_and_keys(client, db_session):
     await _photo(db_session, today, [("B", {"total": 4})])
 
     resp = await client.get(
-        "/api/v1/stats/trends?months=1&step=day&keys=total,open_checks,outdated",
+        "/api/v1/stats/trends?months=2&step=day&keys=total,open_checks,outdated",
         headers=admin,
     )
     assert resp.status_code == 200, resp.text
@@ -416,7 +418,7 @@ async def test_trends_gaps_zeros_and_keys(client, db_session):
     # Confined to A: today is photographed, but no cell of A — zeros.
     mine = (
         await client.get(
-            "/api/v1/stats/trends?months=1&step=day&keys=total", headers=scoped
+            "/api/v1/stats/trends?months=2&step=day&keys=total", headers=scoped
         )
     ).json()
     mine_by_day = dict(zip(mine["days"], mine["series"]["total"], strict=True))

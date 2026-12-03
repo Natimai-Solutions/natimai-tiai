@@ -305,8 +305,8 @@ describe('auditDetailsSummary', () => {
       `Scan rapide · postes hors domaine · ${tail}`,
     );
     expect(
-      auditDetailsSummary('command.bulk', { ...base, target: 'location', location: 'Taravao' }),
-    ).toBe(`Scan rapide · emplacement « Taravao » · ${tail}`);
+      auditDetailsSummary('command.bulk', { ...base, target: 'location', location: 'Tamanui' }),
+    ).toBe(`Scan rapide · emplacement « Tamanui » · ${tail}`);
     expect(
       auditDetailsSummary('command.bulk', { ...base, target: 'status', status: 'outdated' }),
     ).toBe(`Scan rapide · postes non à jour · ${tail}`);

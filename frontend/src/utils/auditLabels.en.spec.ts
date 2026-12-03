@@ -159,8 +159,8 @@ describe('audit labels — in English', () => {
       `teleport · computers outside any domain · ${tail}`,
     );
     expect(
-      auditDetailsSummary('command.bulk', { ...base, target: 'location', location: 'Taravao' }),
-    ).toBe(`teleport · location “Taravao” · ${tail}`);
+      auditDetailsSummary('command.bulk', { ...base, target: 'location', location: 'Tamanui' }),
+    ).toBe(`teleport · location “Tamanui” · ${tail}`);
     expect(
       auditDetailsSummary('command.bulk', { ...base, target: 'status', status: 'outdated' }),
     ).toBe(`teleport · computers not up to date · ${tail}`);

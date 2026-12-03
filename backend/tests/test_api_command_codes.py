@@ -176,7 +176,7 @@ async def test_a_relayed_verdict_is_signed_in_its_params(
     headers = await _admin_headers(client, db_session)
     body = await _wake(client, headers, site["target"]["machine_id"])
     assert body["results"][0]["detail_code"] == "wol.relay_queued"
-    assert body["results"][0]["detail_params"]["site"] == "Lycée de Taravao"
+    assert body["results"][0]["detail_params"]["site"] == "Lycée de Tamanui"
 
     handed = (await _heartbeat(client, site["near"]["token"]))["commands"]
     await _report(

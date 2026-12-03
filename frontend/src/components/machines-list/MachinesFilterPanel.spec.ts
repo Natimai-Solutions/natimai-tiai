@@ -48,7 +48,7 @@ describe('MachinesFilterPanel', () => {
       [STATUS_OPTIONS, 'status', 'outdated'],
       [WU_OPTIONS, 'wu', 'pending'],
       [SCAN_OPTIONS, 'scan', 'full:7'],
-      [fleet.location, 'location', 'Papeete'],
+      [fleet.location, 'location', 'Pahinoa'],
       [fleet.building, 'building', 'b-1'],
       [fleet.room, 'room', 'r-1'],
       [MISMATCH_OPTIONS, 'mismatch', 'true'],

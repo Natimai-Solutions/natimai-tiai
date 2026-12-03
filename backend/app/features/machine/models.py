@@ -41,7 +41,7 @@ class Machine(SQLModel, table=True):
     # Attributes (may change over time)
     hostname: str | None = None
     domain: str | None = None
-    # Where the poste physically is — "Lycée de Taravao" — as its agent's
+    # Where the poste physically is — "Lycée de Tamanui" — as its agent's
     # configuration names it (YAML ``location`` or registry ``Location``). Free
     # text chosen by the deployment, never derived: nothing on a machine says
     # which building it is in. NULL = the agent reports none, which is the

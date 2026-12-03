@@ -69,13 +69,13 @@ def _code(resp):
 
 async def test_building_name_is_unique_per_site(client, db_session):
     admin = await _admin(client, db_session)
-    await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     # Same name on another site: fine.
     await _building(client, admin, "Bâtiment B", "Collège de Paea")
     resp = await client.post(
         "/api/v1/buildings",
         headers=admin,
-        json={"name": " Bâtiment  B ", "location": "Lycée de Taravao"},
+        json={"name": " Bâtiment  B ", "location": "Lycée de Tamanui"},
     )
     assert resp.status_code == 409
     assert _code(resp) == "building.name.taken"
@@ -83,9 +83,9 @@ async def test_building_name_is_unique_per_site(client, db_session):
 
 async def test_room_inherits_its_building_site(client, db_session):
     admin = await _admin(client, db_session)
-    b = await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    b = await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     room = await _room(client, admin, "B12", b["id"], location="ignored")
-    assert room["effective_location"] == "Lycée de Taravao"
+    assert room["effective_location"] == "Lycée de Tamanui"
     # Its own site is not stored while it sits in a building.
     assert room["location"] is None
     assert room["building"]["name"] == "Bâtiment B"
@@ -103,13 +103,13 @@ async def test_room_inherits_its_building_site(client, db_session):
 
 async def test_deleting_a_building_keeps_its_rooms_and_their_site(client, db_session):
     admin = await _admin(client, db_session)
-    b = await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    b = await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     room = await _room(client, admin, "B12", b["id"])
     resp = await client.delete(f"/api/v1/buildings/{b['id']}", headers=admin)
     assert resp.status_code == 204
     after = (await client.get(f"/api/v1/rooms/{room['id']}", headers=admin)).json()
     assert after["building"] is None
-    assert after["effective_location"] == "Lycée de Taravao"
+    assert after["effective_location"] == "Lycée de Tamanui"
 
 
 async def test_deleting_a_building_renames_a_room_whose_name_is_taken(
@@ -159,9 +159,9 @@ async def test_room_name_is_unique_per_building(client, db_session):
 
 async def test_placing_reports_mismatches_without_refusing(client, db_session):
     admin = await _admin(client, db_session)
-    b = await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    b = await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     room = await _room(client, admin, "B12", b["id"])
-    ok = await _machine(db_session, "PC-OK", "Lycée de Taravao")
+    ok = await _machine(db_session, "PC-OK", "Lycée de Tamanui")
     moved = await _machine(db_session, "PC-MOVED", "Collège de Paea")
     silent = await _machine(db_session, "PC-SILENT", None)
 
@@ -179,7 +179,7 @@ async def test_placing_reports_mismatches_without_refusing(client, db_session):
     by_host = {r["hostname"]: r for r in rows}
     assert by_host["PC-OK"]["room_name"] == "B12"
     assert by_host["PC-OK"]["building_name"] == "Bâtiment B"
-    assert by_host["PC-OK"]["room_location"] == "Lycée de Taravao"
+    assert by_host["PC-OK"]["room_location"] == "Lycée de Tamanui"
     assert by_host["PC-OK"]["location_mismatch"] is False
     assert by_host["PC-MOVED"]["location_mismatch"] is True
     assert by_host["PC-SILENT"]["location_mismatch"] is False
@@ -197,11 +197,11 @@ async def test_placing_reports_mismatches_without_refusing(client, db_session):
 
 async def test_list_filters_on_room_building_and_mismatch(client, db_session):
     admin = await _admin(client, db_session)
-    b = await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    b = await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     b12 = await _room(client, admin, "B12", b["id"])
     b13 = await _room(client, admin, "B13", b["id"])
     loose = await _room(client, admin, "Réserve")
-    a = await _machine(db_session, "A", "Lycée de Taravao")
+    a = await _machine(db_session, "A", "Lycée de Tamanui")
     c = await _machine(db_session, "C", "Collège de Paea")
     d = await _machine(db_session, "D")
     e = await _machine(db_session, "E")
@@ -282,7 +282,7 @@ async def test_unknown_machine_in_placement_is_a_404(client, db_session):
 
 async def test_export_carries_the_placement(client, db_session):
     admin = await _admin(client, db_session)
-    b = await _building(client, admin, "Bâtiment B", "Lycée de Taravao")
+    b = await _building(client, admin, "Bâtiment B", "Lycée de Tamanui")
     room = await _room(client, admin, "B12", b["id"])
     a = await _machine(db_session, "A", "Collège de Paea")
     await _machine(db_session, "Z")

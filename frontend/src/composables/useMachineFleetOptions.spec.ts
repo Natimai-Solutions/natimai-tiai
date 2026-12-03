@@ -49,7 +49,7 @@ describe('useMachineFleetOptions', () => {
         { name: '1.2.0', count: 1, outdated: true },
       ],
     } as machines.AgentVersions);
-    vi.mocked(machines.listLocations).mockResolvedValue([{ name: 'Papeete', count: 40 }]);
+    vi.mocked(machines.listLocations).mockResolvedValue([{ name: 'Pahinoa', count: 40 }]);
     vi.mocked(machines.listModels).mockResolvedValue([{ name: 'OptiPlex 7010', count: 9 }]);
     vi.mocked(machines.listManufacturers).mockResolvedValue([{ name: 'Dell', count: 25 }]);
     vi.mocked(machines.listProcessors).mockResolvedValue([{ name: 'i5-8500', count: 7 }]);
@@ -63,7 +63,7 @@ describe('useMachineFleetOptions', () => {
       room('r-2', 'Atelier', null, 3),
     ]);
     vi.mocked(rooms.listBuildings).mockResolvedValue([
-      { id: 'b-1', name: 'Nord', location: 'Papeete', machine_count: 8 },
+      { id: 'b-1', name: 'Nord', location: 'Pahinoa', machine_count: 8 },
       { id: 'b-2', name: 'Sud', location: null, machine_count: 0 },
     ] as unknown as rooms.Building[]);
   });
@@ -85,7 +85,7 @@ describe('useMachineFleetOptions', () => {
       { label: 'ESET (12)', value: 'ESET' },
     ]);
     expect(o.os[1]).toEqual({ label: 'Windows 11 (30)', value: 'Windows 11' });
-    expect(o.location[1]).toEqual({ label: 'Papeete (40)', value: 'Papeete' });
+    expect(o.location[1]).toEqual({ label: 'Pahinoa (40)', value: 'Pahinoa' });
     expect(o.model[1]).toEqual({ label: 'OptiPlex 7010 (9)', value: 'OptiPlex 7010' });
     expect(o.manufacturer[1]).toEqual({ label: 'Dell (25)', value: 'Dell' });
     expect(o.processor[1]).toEqual({ label: 'i5-8500 (7)', value: 'i5-8500' });
@@ -124,7 +124,7 @@ describe('useMachineFleetOptions', () => {
     ]);
     expect(options.value.building).toEqual([
       { label: 'Tous les bâtiments', value: null },
-      { label: 'Nord — Papeete (8)', value: 'b-1' },
+      { label: 'Nord — Pahinoa (8)', value: 'b-1' },
       { label: 'Sud (0)', value: 'b-2' },
     ]);
   });

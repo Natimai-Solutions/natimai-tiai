@@ -79,7 +79,7 @@ describe('schedules wording', () => {
       'Salle Bât. A — A101',
     );
     expect(targetText(target({ kind: 'room', label: null }))).toBe('Salle ou bâtiment supprimé');
-    expect(targetText(target({ kind: 'location', value: 'Taravao' }))).toBe('Emplacement Taravao');
+    expect(targetText(target({ kind: 'location', value: 'Tamanui' }))).toBe('Emplacement Tamanui');
     expect(
       targetText(
         target({ kind: 'machines', label: 'PC-1, PC-2, PC-3', machine_count: 5, machine_ids: [] }),

@@ -72,7 +72,7 @@ func TestParseDirectoryReading(t *testing.T) {
 	raw := `{"domain":{"name":"lycee.local","netbios_name":"LYCEE","sid":"S-1-5-21-1-2-3"},
 	"objects":[{"object_guid":"0b8f0a52-2c1d-4f0e-9a51-6c3f1b2d4e5f","sam_account_name":"PC-01$",
 	"dns_host_name":"pc-01.lycee.local","distinguished_name":"CN=PC-01,OU=B12,DC=lycee,DC=local",
-	"location":"","disabled":false}],"subnets":[{"subnet":"10.1.0.0/16","site":"Taravao"}]}`
+	"location":"","disabled":false}],"subnets":[{"subnet":"10.1.0.0/16","site":"Tamanui"}]}`
 	r, err := ParseDirectoryReading([]byte(raw))
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestParseDirectoryReading(t *testing.T) {
 	if r.Domain.NetBIOSName != "LYCEE" || len(r.Objects) != 1 || r.Objects[0].SAMAccountName != "PC-01$" {
 		t.Fatalf("got %+v", r)
 	}
-	if r.Subnets[0].Site != "Taravao" {
+	if r.Subnets[0].Site != "Tamanui" {
 		t.Fatalf("subnets %+v", r.Subnets)
 	}
 	empty, err := ParseDirectoryReading([]byte(`{"domain":{"name":"x","netbios_name":"X","sid":"S-1-5-21-1-2-3"},"objects":null,"subnets":null}`))

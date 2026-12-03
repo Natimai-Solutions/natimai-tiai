@@ -93,7 +93,7 @@ type Config struct {
 	AllowInsecureHTTP bool `yaml:"allow_insecure_http,omitempty"`
 
 	// Location is where the poste physically is — a site name such as
-	// "Lycée de Taravao" — reported to the server as-is. Free text, and empty
+	// "Lycée de Tamanui" — reported to the server as-is. Free text, and empty
 	// by default: the agent has no way to find this out by itself, so it is
 	// whatever the deployment wrote in the YAML or in the registry (Location).
 	//

@@ -60,7 +60,7 @@ def _reading(objects, netbios="LYCEE", sid=SID):
     return {
         "domain": {"name": "lycee.local", "netbios_name": netbios, "sid": sid},
         "objects": objects,
-        "subnets": [{"subnet": "10.1.0.0/16", "site": "Taravao"}],
+        "subnets": [{"subnet": "10.1.0.0/16", "site": "Tamanui"}],
     }
 
 

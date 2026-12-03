@@ -119,7 +119,7 @@ class MachineOut(BaseModel):
     domain: str | None
     # The site, as the agent's configuration names it. In the list because it
     # is what the list is scanned by on a multi-site parc — "which postes are
-    # at Taravao" — and null for every poste whose deployment set none.
+    # at Tamanui" — and null for every poste whose deployment set none.
     location: str | None
     # Where the console placed the poste (``features/room``): its room, the
     # room's building, and the site those two resolve to. Defaults rather than
