@@ -776,7 +776,7 @@ async def test_a_threat_alert_goes_to_who_can_see_the_poste(db_session, monkeypa
     async def enabled(_session):
         return SimpleNamespace(enabled=True)
 
-    def capture(_session, *, to, subject, text):
+    def capture(_session, *, to, subject, text, tone=None):
         sent.append(to)
         return True
 

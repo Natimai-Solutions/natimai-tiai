@@ -123,3 +123,24 @@ async def test_send_email_propagates_http_error(monkeypatch):
         await mailgun.send_email(
             "s", "t", to=["a@example.com"], policy=current_policy()
         )
+
+
+async def test_send_email_posts_the_html_alternative(monkeypatch):
+    _configure_mailgun(monkeypatch)
+    _FakeAsyncClient.last_call = None
+    monkeypatch.setattr(mailgun.httpx, "AsyncClient", _FakeAsyncClient)
+
+    await mailgun.send_email(
+        "Subject", "Body", to=["a@example.com"], policy=current_policy()
+    )
+    assert "html" not in _FakeAsyncClient.last_call["data"]
+
+    await mailgun.send_email(
+        "Subject",
+        "Body",
+        to=["a@example.com"],
+        policy=current_policy(),
+        html="<p>Body</p>",
+    )
+    data = _FakeAsyncClient.last_call["data"]
+    assert (data["text"], data["html"]) == ("Body", "<p>Body</p>")

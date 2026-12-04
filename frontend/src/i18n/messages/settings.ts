@@ -150,10 +150,10 @@ const fr = {
   schedule: {
     title: 'E-mails programmés',
     caption:
-      "L'heure du résumé quotidien et le jour du rappel hebdomadaire des maintenances. Pris en compte en moins d'une minute, sans redémarrer le serveur.",
+      "L'heure du résumé quotidien et le jour du bilan hebdomadaire. Pris en compte en moins d'une minute, sans redémarrer le serveur.",
     digestHour: 'Heure du résumé quotidien (UTC)',
     digestHint: "Arrive {when} · variable d'environnement : {hour} h UTC",
-    reminderDay: 'Jour du rappel des maintenances (UTC)',
+    reminderDay: 'Jour du bilan hebdomadaire (UTC)',
     reminderHint: "À l'heure du résumé : arrive {when} · variable d'environnement : {day}",
     hourOption: '{hour} h UTC',
     digestSummary: 'chaque jour à {time} ({zone})',
@@ -488,10 +488,10 @@ const en: Translation<typeof fr> = {
   schedule: {
     title: 'Scheduled e-mails',
     caption:
-      'The time of the daily digest and the day of the weekly maintenance reminder. Taken into account within a minute, without restarting the server.',
+      'The time of the daily digest and the day of the weekly review. Taken into account within a minute, without restarting the server.',
     digestHour: 'Time of the daily digest (UTC)',
     digestHint: 'Arrives {when} · environment variable: {hour}:00 UTC',
-    reminderDay: 'Day of the maintenance reminder (UTC)',
+    reminderDay: 'Day of the weekly review (UTC)',
     reminderHint: 'At the time of the digest: arrives {when} · environment variable: {day}',
     hourOption: '{hour}:00 UTC',
     digestSummary: 'every day at {time} ({zone})',

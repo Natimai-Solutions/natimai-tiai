@@ -557,7 +557,7 @@ async def test_a_stop_ends_the_drain_after_the_mail_in_flight(
     stop = asyncio.Event()
     delivered: list[str] = []
 
-    async def deliver(subject, text, to, *, policy=None):
+    async def deliver(subject, text, to, *, policy=None, html=None):
         # The server has the mail from here on, whatever becomes of us.
         delivered.append(to[0])
         stop.set()  # SIGTERM while the first mail is being sent

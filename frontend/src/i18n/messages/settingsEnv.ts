@@ -73,7 +73,7 @@ const fr = {
       'Cycle par défaut, en jours — valeur initiale : le réglage enregistré ci-dessus prend le dessus',
     MAINTENANCE_DUE_SOON_DAYS: 'Fenêtre « à échéance », en jours — même règle',
     MAINTENANCE_REMINDER_WEEKDAY:
-      "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+      "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
     USAGE_WINDOW_DAYS:
       "Fenêtre d'observation, en jours — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
     USAGE_LOW_HOURS:
@@ -97,7 +97,7 @@ const fr = {
     MAILGUN_PROXY_URL:
       "Proxy HTTP par lequel passent les appels à Mailgun, et eux seuls ; vide = connexion directe. Seuls l'hôte et le port sont affichés, jamais un identifiant ni un mot de passe",
     DIGEST_HOUR_UTC:
-      "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+      "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
     THREAT_ALERT_MAX_AGE_HOURS:
       "Une détection plus ancienne que ce nombre d'heures ne déclenche pas d'alerte immédiate (historique d'un poste qui s'enrôle)",
     NOTIFICATION_MAX_ITEMS:
@@ -266,7 +266,7 @@ const en: Translation<typeof fr> = {
       'Default cycle, in days — initial value: the setting saved above takes precedence',
     MAINTENANCE_DUE_SOON_DAYS: '“Due soon” window, in days — same rule',
     MAINTENANCE_REMINDER_WEEKDAY:
-      'Day of the weekly reminder sent to owners (0 = Monday … 6 = Sunday), at the time of the digest — initial value: the setting saved above takes precedence',
+      'Day of the weekly review (0 = Monday … 6 = Sunday), at the time of the digest — initial value: the setting saved above takes precedence',
     USAGE_WINDOW_DAYS:
       'Observation window, in days — initial value: the setting saved above takes precedence',
     USAGE_LOW_HOURS: 'Hours switched on below which a computer is “rarely used” — same rule',
@@ -288,7 +288,7 @@ const en: Translation<typeof fr> = {
     MAILGUN_PROXY_URL:
       'HTTP proxy the calls to Mailgun go through, and only they; empty = direct connection. Only the host and port are shown, never a user name or a password',
     DIGEST_HOUR_UTC:
-      'UTC hour the daily digest and the maintenance reminder are sent at — initial value: the saved setting takes precedence',
+      'UTC hour the daily digest and the weekly review are sent at — initial value: the saved setting takes precedence',
     THREAT_ALERT_MAX_AGE_HOURS:
       'A detection older than this many hours does not trigger an immediate alert (the history of a computer being enrolled)',
     NOTIFICATION_MAX_ITEMS:

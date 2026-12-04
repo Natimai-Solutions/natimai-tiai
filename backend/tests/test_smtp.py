@@ -127,7 +127,7 @@ async def test_dispatcher_routes_to_mailgun(monkeypatch):
     monkeypatch.setattr(settings, "MAILGUN_API_KEY", "key-123")
     calls: list[dict] = []
 
-    async def _fake_mailgun(subject, text, to, *, policy):
+    async def _fake_mailgun(subject, text, to, *, policy, html=None):
         calls.append({"subject": subject, "to": to})
         return True
 
@@ -258,3 +258,25 @@ async def test_send_email_treats_refused_recipient_as_failure(
     fake_smtplib.refused = {"a@example.com": (550, b"no such user")}
     with pytest.raises(smtplib.SMTPRecipientsRefused):
         await smtp.send_email("s", "t", to=["a@example.com"], policy=current_policy())
+
+
+async def test_a_mail_with_html_leaves_as_two_alternatives(
+    smtp_configured, fake_smtplib
+):
+    """Plain text first, HTML second: a client shows the last part it can."""
+    ok = await smtp.send_email(
+        "Subject",
+        "Body text",
+        to=["a@example.com"],
+        policy=current_policy(),
+        html="<html><body><p>Body text</p></body></html>",
+    )
+
+    assert ok is True
+    msg = fake_smtplib.instances[0].sent
+    assert msg.get_content_type() == "multipart/alternative"
+    plain, rich = msg.iter_parts()
+    assert plain.get_content_type() == "text/plain"
+    assert plain.get_content().strip() == "Body text"
+    assert rich.get_content_type() == "text/html"
+    assert "<p>Body text</p>" in rich.get_content()

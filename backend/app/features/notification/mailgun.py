@@ -7,9 +7,15 @@ from app.features.setting.email_policy import EmailPolicy
 
 
 async def send_email(
-    subject: str, text: str, to: list[str], *, policy: EmailPolicy
+    subject: str,
+    text: str,
+    to: list[str],
+    *,
+    policy: EmailPolicy,
+    html: str | None = None,
 ) -> bool:
-    """Send a plain-text e-mail via the Mailgun API.
+    """Send an e-mail via the Mailgun API: plain text, with its HTML
+    alternative when ``html`` is given.
 
     Returns False (no-op) when Mailgun is not configured, or when handed no
     recipient.
@@ -29,6 +35,15 @@ async def send_email(
     sender = f"{policy.from_name} <{policy.from_email}>"
     url = f"{policy.mailgun_base_url.rstrip('/')}/{policy.mailgun_domain}/messages"
 
+    data: dict[str, str | list[str]] = {
+        "from": sender,
+        "to": to,
+        "subject": subject,
+        "text": text,
+    }
+    if html:
+        data["html"] = html
+
     async with httpx.AsyncClient(
         timeout=policy.mailgun_timeout_seconds,
         proxy=settings.MAILGUN_PROXY_URL,
@@ -36,12 +51,7 @@ async def send_email(
         resp = await client.post(
             url,
             auth=("api", policy.mailgun_api_key or ""),
-            data={
-                "from": sender,
-                "to": to,
-                "subject": subject,
-                "text": text,
-            },
+            data=data,
         )
         resp.raise_for_status()
     return True

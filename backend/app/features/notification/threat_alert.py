@@ -29,6 +29,7 @@ from app.core.config import settings
 from app.features.base import utcnow
 from app.features.machine.models import Machine
 from app.features.notification.language import mail_language, texts_for
+from app.features.notification.layout import Tone
 from app.features.notification.outbox import queue_email
 from app.features.notification.recipients import users_for
 from app.features.notification.threat_alert_texts import TEXTS
@@ -44,7 +45,7 @@ class MachineContext:
     """The poste as the alert names it, copied out of the ORM instance.
 
     A plain snapshot rather than the ``Machine`` row itself: the mail body is
-    rendered from these six fields alone, and taking them out of the ORM keeps
+    rendered from these fields alone, and taking them out of the ORM keeps
     the rendering a pure function — testable without a session, and immune to
     whatever the session does to the instance afterwards.
     """
@@ -114,19 +115,24 @@ def render_alert(
     if count > cap:
         lines.append(t.more(count - cap))
 
-    lines += [
-        "",
-        f"{t.machine}{name}",
-        f"{t.uuid}{machine.machine_uuid}",
-        f"{t.domain}{machine.domain or '—'}",
-        f"{t.ip_address}{machine.ip_address or '—'}",
-        f"{t.session}{machine.session_username or '—'}",
-        "",
-    ]
+    lines += ["", t.action]
     if settings.console_base_url:
         base = settings.console_base_url
         lines.append(t.open_page(f"{base}/machines/{machine.id}"))
-        lines.append("")
+    lines.append("")
+    # What helps to find the poste and whoever sits at it, on one line and
+    # only what is known: an alert is not the fiche.
+    facts = [
+        f"{label}{value}"
+        for label, value in (
+            (t.domain, machine.domain),
+            (t.ip_address, machine.ip_address),
+            (t.session, machine.session_username),
+        )
+        if value
+    ]
+    if facts:
+        lines += [" · ".join(facts), ""]
     lines.append(t.footer)
     return subject, "\n".join(lines)
 
@@ -168,6 +174,8 @@ async def queue_threat_alert(
         if language not in rendered:
             rendered[language] = render_alert(machine, fresh, language)
         subject, text = rendered[language]
-        if queue_email(session, to=address, subject=subject, text=text):
+        if queue_email(
+            session, to=address, subject=subject, text=text, tone=Tone.URGENT
+        ):
             queued += 1
     return queued

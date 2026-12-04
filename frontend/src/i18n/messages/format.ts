@@ -94,11 +94,11 @@ const fr = {
   emailPreference: {
     none: {
       label: 'Aucun e-mail',
-      hint: "Rien ne vous sera envoyé, pas même une vérification qu'on vous affecte ni un rappel de vos maintenances. Les messages liés au compte, comme la réinitialisation du mot de passe, continuent d'arriver.",
+      hint: "Rien ne vous sera envoyé, pas même une vérification qu'on vous affecte ni le bilan hebdomadaire. Les messages liés au compte, comme la réinitialisation du mot de passe, continuent d'arriver.",
     },
     immediate: {
       label: 'Alerte immédiate à chaque menace',
-      hint: 'Un e-mail dès qu’un poste signale une menace nouvellement détectée, plus vos tâches : une vérification qu’on vous affecte, le rappel hebdomadaire de vos maintenances. Pas de résumé quotidien.',
+      hint: 'Un e-mail dès qu’un poste signale une menace nouvellement détectée, plus vos tâches : une vérification qu’on vous affecte, le bilan hebdomadaire quand une de vos maintenances est due. Pas de résumé quotidien.',
     },
     digest_events: {
       label: 'Résumé quotidien, seulement s’il y a du nouveau',
@@ -106,7 +106,7 @@ const fr = {
     },
     digest_daily: {
       label: 'Résumé quotidien, tous les jours',
-      hint: 'Un e-mail chaque matin, même sans incident : état du parc, antivirus périmés, postes à mettre à jour, puis vos tâches. Un « rien à signaler » est aussi une information.',
+      hint: 'Un e-mail chaque matin, même sans incident : les priorités du jour, ce qui a changé depuis la veille, l’état du parc, puis vos tâches. Un « rien à signaler » est aussi une information. Une fois par semaine s’y ajoute le bilan de la semaine.',
     },
   },
   /** `sizeLabel` (megabytes in) and `formatSize` (bytes in). */
@@ -253,11 +253,11 @@ const en: Translation<typeof fr> = {
   emailPreference: {
     none: {
       label: 'No email',
-      hint: 'Nothing will be sent to you, not even a check assigned to you or a reminder of your maintenance. Account messages, such as a password reset, still arrive.',
+      hint: 'Nothing will be sent to you, not even a check assigned to you or the weekly review. Account messages, such as a password reset, still arrive.',
     },
     immediate: {
       label: 'Immediate alert for every threat',
-      hint: 'An email as soon as a computer reports a newly detected threat, plus your tasks: a check assigned to you, the weekly reminder of your maintenance. No daily summary.',
+      hint: 'An email as soon as a computer reports a newly detected threat, plus your tasks: a check assigned to you, the weekly review when maintenance of yours is due. No daily summary.',
     },
     digest_events: {
       label: 'Daily summary, only when there is something new',
@@ -265,7 +265,7 @@ const en: Translation<typeof fr> = {
     },
     digest_daily: {
       label: 'Daily summary, every day',
-      hint: 'An email every morning, even with nothing wrong: the state of the fleet, outdated antivirus, computers to update, then your tasks. “Nothing to report” is information too.',
+      hint: 'An email every morning, even with nothing wrong: the priorities of the day, what changed since the day before, the state of the fleet, then your tasks. “Nothing to report” is information too. Once a week, the week in review comes with it.',
     },
   },
   size: {

@@ -17,6 +17,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import settings
 from app.features.notification.language import mail_language
+from app.features.notification.layout import Tone
 from app.features.notification.outbox import queue_email
 from app.features.user.models import Language
 
@@ -91,6 +92,7 @@ def send_password_reset(
         text=texts.body(
             settings.PROJECT_NAME, link, settings.PASSWORD_RESET_EXPIRE_MINUTES
         ),
+        tone=Tone.ACCOUNT,
     )
     if not queued:
         logger.error("Password reset mail not queued: no e-mail provider is configured")

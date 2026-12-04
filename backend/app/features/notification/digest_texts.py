@@ -1,7 +1,9 @@
 """The daily digest's texts, in French and in English (``digest.py``).
 
-The French is the mail as it has always read, word for word — pinned by
-``tests/test_mail_languages.py``. ``poste(s)`` stays as written; the English
+A morning's digest is a synthesis in order of importance: what to deal with
+first, what moved since the day before, then the running state. Both
+languages are pinned by ``tests/test_mail_languages.py``. ``poste(s)`` stays
+as written; the English
 agrees its nouns with the count instead (``language.plural``).
 """
 
@@ -54,14 +56,30 @@ class DigestTexts:
     headline_verify: Callable[[int], str]
     headline_quiet: str
     # --- body
+    # The first sentence: how many things the day asks for, or that it asks
+    # for none.
+    lead_priorities: Callable[[int], str]
+    nothing_urgent: str
     state_at: Callable[[str], str]
     totals: Callable[[int, int], str]
-    to_handle: str
+    # What to deal with first, most serious first.
+    priorities: str
     threats_line: Callable[[int], str]
-    new_threats_line: Callable[[int, int], str]
+    disks_line: Callable[[int], str]
     updates_line: Callable[[int], str]
     verify_line: Callable[[int], str]
-    nothing_urgent: str
+    # What moved since the previous photo of the parc.
+    since_yesterday: str
+    since_day: Callable[[str], str]
+    new_threats_line: Callable[[int, int], str]
+    threats_change: Callable[[int, int], str]
+    alerts_opened_line: Callable[[int], str]
+    alerts_resolved_line: Callable[[int], str]
+    new_machines_line: Callable[[int], str]
+    nothing_new: str
+    # « depuis hier », after a figure's variation: « (+2 depuis hier) ».
+    than_yesterday: str
+    than_day: Callable[[str], str]
     current_state: str
     outdated_antivirus: Callable[[int], str]
     wu_pending: Callable[[int], str]
@@ -95,23 +113,36 @@ FR = DigestTexts(
     headline_updates=lambda n: f"{n} poste(s) à mettre à jour",
     headline_verify=lambda n: f"{n} poste(s) dont l'identité est à confirmer",
     headline_quiet="rien à signaler",
+    lead_priorities=lambda n: f"{n} point(s) à traiter en priorité aujourd'hui.",
+    nothing_urgent="Aucune menace active, aucun correctif urgent en attente.",
     state_at=lambda date: f"État du parc au {date}.",
     totals=lambda total, online: (
         f"{total} poste(s) enregistré(s), {online} en ligne à l'instant du relevé."
     ),
-    to_handle="À TRAITER",
-    threats_line=lambda n: f"  {n} poste(s) avec au moins une menace active",
+    priorities="PRIORITÉS DU JOUR",
+    threats_line=lambda n: f"{n} poste(s) avec au moins une menace active",
+    disks_line=lambda n: f"{n} poste(s) avec un disque en mauvaise santé",
+    updates_line=lambda n: (
+        f"{n} poste(s) avec une mise à jour critique ou importante en attente"
+    ),
+    verify_line=lambda n: (
+        f"{n} poste(s) dont l'identité est à confirmer "
+        "(empreinte matérielle divergente ou doublon)"
+    ),
+    since_yesterday="DEPUIS HIER",
+    since_day=lambda day: f"DEPUIS LE {day}",
     new_threats_line=lambda n, hours: (
         f"  {n} détection(s) enregistrée(s) dans les dernières {hours} h"
     ),
-    updates_line=lambda n: (
-        f"  {n} poste(s) avec une mise à jour critique ou importante en attente"
+    threats_change=lambda before, after: (
+        f"  Postes avec une menace active : {before} → {after}"
     ),
-    verify_line=lambda n: (
-        f"  {n} poste(s) dont l'identité est à confirmer "
-        "(empreinte matérielle divergente ou doublon)"
-    ),
-    nothing_urgent="Aucune menace active, aucun correctif urgent en attente.",
+    alerts_opened_line=lambda n: f"  Alertes ouvertes : {n}",
+    alerts_resolved_line=lambda n: f"  Alertes résolues : {n}",
+    new_machines_line=lambda n: f"  Nouveaux postes enregistrés : {n}",
+    nothing_new="  Rien de nouveau.",
+    than_yesterday="depuis hier",
+    than_day=lambda day: f"depuis le {day}",
     current_state="ÉTAT COURANT",
     outdated_antivirus=lambda n: f"  Antivirus périmé ou inactif : {n} poste(s)",
     wu_pending=lambda n: f"  Mises à jour Windows en attente : {n} poste(s)",
@@ -150,23 +181,38 @@ EN = DigestTexts(
     headline_updates=lambda n: f"{_computers(n)} to update",
     headline_verify=lambda n: f"{_computers(n)} with an identity to confirm",
     headline_quiet="nothing to report",
+    lead_priorities=lambda n: (
+        f"{plural(n, 'thing', 'things')} to deal with first today."
+    ),
+    nothing_urgent="No active threat, no urgent update waiting.",
     state_at=lambda date: f"State of the fleet on {date}.",
     totals=lambda total, online: (
         f"{_computers(total)} registered, {online} online at the time of the report."
     ),
-    to_handle="NEEDS ATTENTION",
-    threats_line=lambda n: f"  {_computers(n)} with at least one active threat",
+    priorities="TODAY'S PRIORITIES",
+    threats_line=lambda n: f"{_computers(n)} with at least one active threat",
+    disks_line=lambda n: f"{_computers(n)} with an unhealthy disk",
+    updates_line=lambda n: (
+        f"{_computers(n)} with a critical or important update waiting"
+    ),
+    verify_line=lambda n: (
+        f"{_computers(n)} with an identity to confirm "
+        "(hardware fingerprint mismatch or duplicate)"
+    ),
+    since_yesterday="SINCE YESTERDAY",
+    since_day=lambda day: f"SINCE {day}",
     new_threats_line=lambda n, hours: (
         f"  {plural(n, 'detection', 'detections')} recorded in the last {hours} h"
     ),
-    updates_line=lambda n: (
-        f"  {_computers(n)} with a critical or important update waiting"
+    threats_change=lambda before, after: (
+        f"  Computers with an active threat: {before} → {after}"
     ),
-    verify_line=lambda n: (
-        f"  {_computers(n)} with an identity to confirm "
-        "(hardware fingerprint mismatch or duplicate)"
-    ),
-    nothing_urgent="No active threat, no urgent update waiting.",
+    alerts_opened_line=lambda n: f"  Alerts opened: {n}",
+    alerts_resolved_line=lambda n: f"  Alerts resolved: {n}",
+    new_machines_line=lambda n: f"  New computers registered: {n}",
+    nothing_new="  Nothing new.",
+    than_yesterday="since yesterday",
+    than_day=lambda day: f"since {day}",
     current_state="CURRENT STATE",
     outdated_antivirus=lambda n: f"  Antivirus outdated or off: {_computers(n)}",
     wu_pending=lambda n: f"  Windows updates waiting: {_computers(n)}",

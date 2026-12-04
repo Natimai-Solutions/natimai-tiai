@@ -516,7 +516,8 @@ def weekly_at(weekday: int, hour: int) -> Callable[[datetime], datetime]:
 
 
 async def send_maintenance_reminders(now: datetime | None = None) -> int:
-    """Queue the weekly reminder for the owners with a maintenance due —
+    """Queue the week's review (``notification.weekly``) — the weekly mail,
+    which was the reminder of the maintenances due and still carries them —
     once per ISO week, that of ``now``, the tick that decided the run."""
     from app.features.notification import tasks
 
