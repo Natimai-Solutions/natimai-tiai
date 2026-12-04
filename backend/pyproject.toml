@@ -53,6 +53,9 @@ plugins = ["pydantic.mypy"]
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+markers = [
+    "real_password_cost: hash passwords at the production bcrypt cost (the suite lowers it, see tests/conftest.py)",
+]
 # House rule: session.exec() everywhere, never session.execute() — SQLModel's
 # exec() covers SELECT and DML alike (and types CursorResult.rowcount), so the
 # old deprecation-warning filter for execute() is gone with its last caller.

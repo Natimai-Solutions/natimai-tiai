@@ -98,6 +98,25 @@ jobs:
           age --version && busybox | head -n 1 && psql --version
           "$bin/pg_dump" --version && "$bin/pg_restore" --version && "$bin/psql" --version
 
+      # La base du service est jetable : sans écriture synchrone, vider les
+      # tables entre deux tests (tests/conftest.py) coûte deux fois moins. Les
+      # trois réglages se rechargent à chaud ; l'étape échoue si le serveur ne
+      # les a pas pris, plutôt que de laisser la suite ralentir sans bruit.
+      - name: Base de test sans écriture synchrone
+        env:
+          PGPASSWORD: tiai
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -h localhost -U tiai -d tiai_test \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
+          for _ in 1 2 3 4 5; do
+            [ "$(psql -X -At -h localhost -U tiai -d tiai_test -c 'SHOW fsync')" = off ] && exit 0
+            sleep 1
+          done
+          echo "::error::fsync est resté actif sur la base de test" && exit 1
+
       - name: Ruff format
         run: uv run ruff format --check
 
