@@ -20,11 +20,12 @@ jobs:
   backend:
     name: Backend (lint · types · tests · coverage)
     runs-on: ubuntu-latest
-    # Pytest seul prenait 27 min 24 s sur main au 18/11 (~1 650 tests), 38 min
-    # 37 s au 26/11 (2 180 tests, C9 à C11), et plus de 44 min sur un runner
-    # lent. 75 min laissent la marge qu'il faut sans laisser tourner une suite
-    # bloquée des heures.
-    timeout-minutes: 75
+    # Pytest seul prenait 38 min 37 s au 26/11 (2 180 tests) et près de 50 min
+    # début décembre ; 14 min 47 s au 04/12 depuis que la suite hache au coût
+    # minimal et vide les tables au lieu de recréer le schéma
+    # (tests/conftest.py). 40 min laissent la marge d'un runner lent sans
+    # laisser tourner une suite bloquée des heures.
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: write # coverage comment on the PR
