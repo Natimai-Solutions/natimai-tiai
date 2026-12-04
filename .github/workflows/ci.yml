@@ -20,11 +20,12 @@ jobs:
   backend:
     name: Backend (lint · types · tests · coverage)
     runs-on: ubuntu-latest
-    # Pytest seul prenait 27 min 24 s sur main au 18/11 (~1 650 tests), 38 min
-    # 37 s au 26/11 (2 180 tests, C9 à C11), et plus de 44 min sur un runner
-    # lent. 75 min laissent la marge qu'il faut sans laisser tourner une suite
-    # bloquée des heures.
-    timeout-minutes: 75
+    # Pytest seul prenait 38 min 37 s au 26/11 (2 180 tests) et près de 50 min
+    # début décembre ; 14 min 47 s au 04/12 depuis que la suite hache au coût
+    # minimal et vide les tables au lieu de recréer le schéma
+    # (tests/conftest.py). 40 min laissent la marge d'un runner lent sans
+    # laisser tourner une suite bloquée des heures.
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: write # coverage comment on the PR
@@ -97,6 +98,25 @@ jobs:
           echo "TIAI_PG_BIN=$bin" >> "$GITHUB_ENV"
           age --version && busybox | head -n 1 && psql --version
           "$bin/pg_dump" --version && "$bin/pg_restore" --version && "$bin/psql" --version
+
+      # La base du service est jetable : sans écriture synchrone, vider les
+      # tables entre deux tests (tests/conftest.py) coûte deux fois moins. Les
+      # trois réglages se rechargent à chaud ; l'étape échoue si le serveur ne
+      # les a pas pris, plutôt que de laisser la suite ralentir sans bruit.
+      - name: Base de test sans écriture synchrone
+        env:
+          PGPASSWORD: tiai
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -h localhost -U tiai -d tiai_test \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
+          for _ in 1 2 3 4 5; do
+            [ "$(psql -X -At -h localhost -U tiai -d tiai_test -c 'SHOW fsync')" = off ] && exit 0
+            sleep 1
+          done
+          echo "::error::fsync est resté actif sur la base de test" && exit 1
 
       - name: Ruff format
         run: uv run ruff format --check

@@ -65,9 +65,16 @@ def _password_bytes(password: str) -> bytes:
     return password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
 
 
+# Cost factor of the hashes written here: bcrypt's own default, ~250 ms of CPU
+# a check. Named because the test suite lowers it (``tests/conftest.py``): a
+# test that only needs an account to exist has no use for a costly hash.
+BCRYPT_ROUNDS = 12
+
+
 def get_password_hash(password: str) -> str:
-    """Hash a plaintext password (bcrypt, 12 rounds)."""
-    return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt()).decode("ascii")
+    """Hash a plaintext password (bcrypt, ``BCRYPT_ROUNDS`` rounds)."""
+    salt = bcrypt.gensalt(rounds=BCRYPT_ROUNDS)
+    return bcrypt.hashpw(_password_bytes(password), salt).decode("ascii")
 
 
 # What a login is checked against when there is no account to check it
@@ -79,8 +86,8 @@ def get_password_hash(password: str) -> str:
 # A constant rather than computed at import: hashing costs as much as
 # verifying, and every process start (worker, migrations, each test run) would
 # pay for it. The hash of 32 random bytes nobody kept, so no password matches
-# it; its cost factor (``$12$``) must stay that of ``bcrypt.gensalt()``, or the
-# two paths would differ again — a test holds it to that.
+# it; its cost factor (``$12$``) must stay ``BCRYPT_ROUNDS``, or the two paths
+# would differ again — a test holds it to that.
 DUMMY_PASSWORD_HASH = "$2b$12$VeROjPwxlTxmvn05xf0aIuf4bALbEADDruCmkXF6X2xjmTRdNW7Ha"
 
 

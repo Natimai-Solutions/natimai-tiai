@@ -1,5 +1,7 @@
 import uuid
 
+import pytest
+
 from app.core import security
 
 
@@ -78,11 +80,14 @@ def test_access_token_lives_access_token_expire_minutes(monkeypatch):
     assert payload["exp"] - payload["iat"] == 15 * 60
 
 
+@pytest.mark.real_password_cost
 def test_dummy_hash_costs_what_a_real_hash_costs():
     """The unknown-account path must take as long as a real check: same
     algorithm, same cost factor as the hashes the console writes."""
     real = security.get_password_hash("whatever-password")
     assert security.DUMMY_PASSWORD_HASH[:7] == real[:7]  # "$2b$12$"
+    # bcrypt's own default, which the suite lowers everywhere but here.
+    assert real.startswith("$2b$12$")
     assert not security.verify_password("", security.DUMMY_PASSWORD_HASH)
 
 
