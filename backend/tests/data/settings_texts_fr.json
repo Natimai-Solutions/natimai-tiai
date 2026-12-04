@@ -153,7 +153,7 @@
       {
        "key": "MAINTENANCE_REMINDER_WEEKDAY",
        "value": "0 (lundi)",
-       "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+       "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
        "raw": 0,
        "format": "weekday",
        "params": {}
@@ -279,7 +279,7 @@
       {
        "key": "DIGEST_HOUR_UTC",
        "value": "18",
-       "description": "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+       "description": "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
        "raw": 18,
        "format": "plain",
        "params": {}
@@ -906,7 +906,7 @@
       {
        "key": "MAINTENANCE_REMINDER_WEEKDAY",
        "value": "4 (vendredi)",
-       "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+       "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
        "raw": 4,
        "format": "weekday",
        "params": {}
@@ -1032,7 +1032,7 @@
       {
        "key": "DIGEST_HOUR_UTC",
        "value": "18",
-       "description": "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+       "description": "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
        "raw": 18,
        "format": "plain",
        "params": {}
@@ -1654,7 +1654,7 @@
       {
        "key": "MAINTENANCE_REMINDER_WEEKDAY",
        "value": "6 (dimanche)",
-       "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+       "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
        "raw": 6,
        "format": "weekday",
        "params": {}
@@ -1780,7 +1780,7 @@
       {
        "key": "DIGEST_HOUR_UTC",
        "value": "18",
-       "description": "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+       "description": "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
        "raw": 18,
        "format": "plain",
        "params": {}
@@ -2407,7 +2407,7 @@
       {
        "key": "MAINTENANCE_REMINDER_WEEKDAY",
        "value": "2 (mercredi)",
-       "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+       "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
        "raw": 2,
        "format": "weekday",
        "params": {}
@@ -2539,7 +2539,7 @@
       {
        "key": "DIGEST_HOUR_UTC",
        "value": "18",
-       "description": "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+       "description": "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
        "raw": 18,
        "format": "plain",
        "params": {}
@@ -3161,7 +3161,7 @@
       {
        "key": "MAINTENANCE_REMINDER_WEEKDAY",
        "value": "1 (mardi)",
-       "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+       "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
        "raw": 1,
        "format": "weekday",
        "params": {}
@@ -3293,7 +3293,7 @@
       {
        "key": "DIGEST_HOUR_UTC",
        "value": "18",
-       "description": "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance — valeur initiale : le réglage enregistré prend le dessus",
+       "description": "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire — valeur initiale : le réglage enregistré prend le dessus",
        "raw": 18,
        "format": "plain",
        "params": {}
@@ -3760,7 +3760,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "0 (lundi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 0,
    "format": "weekday",
    "params": {}
@@ -3771,7 +3771,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "1 (mardi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 1,
    "format": "weekday",
    "params": {}
@@ -3782,7 +3782,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "2 (mercredi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 2,
    "format": "weekday",
    "params": {}
@@ -3793,7 +3793,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "3 (jeudi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 3,
    "format": "weekday",
    "params": {}
@@ -3804,7 +3804,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "4 (vendredi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 4,
    "format": "weekday",
    "params": {}
@@ -3815,7 +3815,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "5 (samedi)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 5,
    "format": "weekday",
    "params": {}
@@ -3826,7 +3826,7 @@
    },
    "key": "MAINTENANCE_REMINDER_WEEKDAY",
    "value": "6 (dimanche)",
-   "description": "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
+   "description": "Jour du bilan hebdomadaire (0 = lundi … 6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
    "raw": 6,
    "format": "weekday",
    "params": {}

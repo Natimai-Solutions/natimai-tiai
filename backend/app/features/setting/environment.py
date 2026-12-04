@@ -300,7 +300,7 @@ def _email_group(env: Settings) -> EnvGroup:
         _item(
             env,
             "DIGEST_HOUR_UTC",
-            "Heure UTC d'envoi du résumé quotidien et du rappel de maintenance "
+            "Heure UTC d'envoi du résumé quotidien et du bilan hebdomadaire "
             "— valeur initiale : le réglage enregistré prend le dessus",
         ),
         _item(
@@ -456,7 +456,7 @@ def environment_overview(env: Settings = settings) -> list[EnvGroup]:
                 _item(
                     env,
                     "MAINTENANCE_REMINDER_WEEKDAY",
-                    "Jour du rappel hebdomadaire envoyé aux responsables (0 = lundi … "
+                    "Jour du bilan hebdomadaire (0 = lundi … "
                     "6 = dimanche), à l'heure du résumé — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
                     f"{weekday} ({_WEEKDAYS[weekday]})",
                     raw=weekday,

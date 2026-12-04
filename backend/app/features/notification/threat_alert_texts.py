@@ -1,7 +1,9 @@
 """The threat alert's texts (``threat_alert.py``), in French and in English.
 
-The French is the mail as it has always read, word for word — pinned by
-``tests/test_mail_languages.py``. The values Defender reports (threat name,
+An alert is read on a phone, between two other things: what happened, the
+one thing to do, the link that does it — then only what helps to find the
+poste. Both languages are pinned by ``tests/test_mail_languages.py``. The
+values Defender reports (threat name,
 severity, status) are its own words and stay as reported.
 """
 
@@ -23,8 +25,8 @@ class ThreatAlertTexts:
     status: Callable[[str], str]
     detected_at: Callable[[datetime], str]
     more: Callable[[int], str]
-    machine: str
-    uuid: str
+    # The one thing to do, said before the link that does it.
+    action: str
     domain: str
     ip_address: str
     session: str
@@ -45,8 +47,10 @@ FR = ThreatAlertTexts(
     status=lambda value: f"statut {value}",
     detected_at=lambda at: f"détectée le {at.strftime('%d/%m/%Y à %H:%M UTC')}",
     more=lambda n: f"  … et {n} autre(s) détection(s)",
-    machine="Poste : ",
-    uuid="UUID : ",
+    action=(
+        "À faire maintenant : vérifiez sur la fiche du poste que la menace "
+        "est neutralisée."
+    ),
     domain="Domaine : ",
     ip_address="Adresse IP : ",
     session="Session ouverte : ",
@@ -69,8 +73,9 @@ EN = ThreatAlertTexts(
     status=lambda value: f"status {value}",
     detected_at=lambda at: f"detected on {at.strftime('%d/%m/%Y at %H:%M UTC')}",
     more=lambda n: f"  … and {plural(n, 'more detection', 'more detections')}",
-    machine="Computer: ",
-    uuid="UUID: ",
+    action=(
+        "Do this now: check on the computer's page that the threat is neutralised."
+    ),
     domain="Domain: ",
     ip_address="IP address: ",
     session="Logged-on user: ",

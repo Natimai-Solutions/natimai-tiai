@@ -15,7 +15,7 @@ definitions, same thresholds, one source of truth for "périmé" and "inactif".
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, func, true
@@ -24,7 +24,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import settings
-from app.features.alert.models import ALL_RULES, MachineAlert
+from app.features.alert.models import ALL_RULES, AlertRule, MachineAlert
 from app.features.asset import crud as asset_crud
 from app.features.base import utcnow
 from app.features.license import crud as license_crud
@@ -37,8 +37,10 @@ from app.features.machine.status import (
     windows_update_clause,
 )
 from app.features.machine.status import WindowsUpdateFilter as WUFilter
+from app.features.notification.activity import Activity, activity
 from app.features.notification.digest_texts import TEXTS, DigestTexts
 from app.features.notification.language import mail_language, texts_for
+from app.features.notification.layout import Tone
 from app.features.notification.outbox import queue_email
 from app.features.notification.recipients import users_for
 from app.features.notification.tasks import (
@@ -50,6 +52,7 @@ from app.features.setting import crud as setting_crud
 from app.features.setting.crud import license_expiry_days
 from app.features.setting.email_policy import email_policy
 from app.features.threat.models import Threat
+from app.features.trend import crud as trend_crud
 from app.features.user import crud as user_crud
 from app.features.user.models import EmailPreference, Language, User
 from app.features.user.permissions import Action, Resource, has_permission
@@ -63,6 +66,19 @@ logger = logging.getLogger(__name__)
 # common case for drivers, and pulling those into an alert would make every
 # digest urgent.
 HIGH_SEVERITIES = ("critical", "important")
+
+# The figures of the digest the daily photo of the parc also keeps
+# (``trend.snapshot``), under the photo's own keys: the ones a digest can
+# compare with the day before. Same predicates on both sides — the photo
+# counts what the dashboard counts, and so does the digest.
+PHOTO_KEYS: dict[str, str] = {
+    "total": "total",
+    "with_active_threats": "with_active_threats",
+    "needs_verification": "needs_verification",
+    "inactive": "inactive",
+    "wu_pending": "machines_wu_pending",
+    "reboot_required": "machines_reboot_required",
+}
 
 
 @dataclass
@@ -121,6 +137,28 @@ class Digest:
     # Postes with an open alert, per rule (``app.features.alert``) — only the
     # rules with at least one; printed after the running state.
     alerts_by_rule: dict[str, int] = field(default_factory=dict)
+    # --- what changed since the day before ---
+    # The figures of ``PHOTO_KEYS`` on the last day photographed before this
+    # one, under the digest's own field names; None when no photo was kept
+    # (a new installation): the digest then compares nothing.
+    previous: dict[str, int] | None = None
+    previous_day: date | None = None
+    # Alerts opened and resolved, postes enrolled over the last 24 hours.
+    activity: Activity | None = None
+
+    @property
+    def unhealthy_disks(self) -> int:
+        """Postes with a drive reported unhealthy: a priority of the day,
+        mailed at once to the immediate cadence, said again here to the
+        others."""
+        return self.alerts_by_rule.get(AlertRule.DISK_UNHEALTHY.value, 0)
+
+    def change(self, name: str) -> int | None:
+        """How much the figure ``name`` moved since the previous photo; None
+        when there is nothing to compare it with."""
+        if self.previous is None or name not in self.previous:
+            return None
+        return int(getattr(self, name)) - self.previous[name]
 
     @property
     def has_events(self) -> bool:
@@ -277,7 +315,23 @@ async def build_digest(session: AsyncSession, scope: Scope | None = None) -> Dig
         r.value: open_alerts[r.value] for r in ALL_RULES if open_alerts.get(r.value)
     }
 
+    # --- the day before, as the photo of the parc kept it ---
+    previous: dict[str, int] | None = None
+    previous_day: date | None = None
+    photo = await trend_crud.photo_before(
+        session,
+        scope,
+        list(PHOTO_KEYS.values()),
+        await trend_crud.local_day(session, now),
+    )
+    if photo is not None:
+        previous_day, values = photo
+        previous = {name: values[key] for name, key in PHOTO_KEYS.items()}
+
     return Digest(
+        previous=previous,
+        previous_day=previous_day,
+        activity=await activity(session, scope, now - timedelta(hours=24)),
         alerts_by_rule=alerts_by_rule,
         generated_at=now,
         total=total,
@@ -322,6 +376,60 @@ def _ending(t: DigestTexts, personal: list[str]) -> list[str]:
     return out
 
 
+def _short_day(day: date) -> str:
+    return f"{day:%d/%m}"
+
+
+def _than(t: DigestTexts, digest: Digest) -> str | None:
+    """« depuis hier », or « depuis le 02/12 » when the last photo is older
+    than the day before — a worker stopped over a weekend; None when there
+    is no photo to compare with."""
+    if digest.previous_day is None:
+        return None
+    if (digest.generated_at.date() - digest.previous_day).days <= 1:
+        return t.than_yesterday
+    return t.than_day(_short_day(digest.previous_day))
+
+
+def _since_block(t: DigestTexts, digest: Digest) -> list[str]:
+    """What moved since the day before: the detections Defender dates in the
+    period, the alerts opened and resolved, the postes enrolled, and the
+    count of postes under an active threat when it is no longer the same.
+    Said even when nothing moved — on the daily cadence, « rien de nouveau »
+    is the answer the reader opened the mail for."""
+    lines: list[str] = []
+    if digest.new_threats_24h:
+        lines.append(
+            t.new_threats_line(
+                digest.new_threats_24h, settings.THREAT_ALERT_MAX_AGE_HOURS
+            )
+        )
+    if digest.change("with_active_threats") and digest.previous is not None:
+        lines.append(
+            t.threats_change(
+                digest.previous["with_active_threats"], digest.with_active_threats
+            )
+        )
+    moves = digest.activity
+    if moves is not None:
+        if moves.alerts_opened:
+            lines.append(t.alerts_opened_line(moves.alerts_opened))
+        if moves.alerts_resolved:
+            lines.append(t.alerts_resolved_line(moves.alerts_resolved))
+        if moves.new_machines:
+            lines.append(t.new_machines_line(moves.new_machines))
+    late = (
+        digest.previous_day is not None
+        and (digest.generated_at.date() - digest.previous_day).days > 1
+    )
+    title = (
+        t.since_day(_short_day(digest.previous_day))
+        if late and digest.previous_day is not None
+        else t.since_yesterday
+    )
+    return [title, *(lines or [t.nothing_new]), ""]
+
+
 def render_digest(
     digest: Digest,
     personal: list[str] | None = None,
@@ -348,37 +456,46 @@ def render_digest(
         headline = t.headline_quiet
     subject = t.subject(settings.PROJECT_NAME, date, headline)
 
+    # Most serious first: a threat is acted on before a patch is installed.
+    priorities = [
+        wording(count)
+        for count, wording in (
+            (digest.with_active_threats, t.threats_line),
+            (digest.unhealthy_disks, t.disks_line),
+            (digest.with_high_severity_updates, t.updates_line),
+            (digest.needs_verification, t.verify_line),
+        )
+        if count
+    ]
     body: list[str] = [
-        t.state_at(date),
+        t.lead_priorities(len(priorities)) if priorities else t.nothing_urgent,
         "",
+        t.state_at(date),
         t.totals(digest.total, digest.online),
         "",
     ]
-
-    if digest.has_events:
-        body.append(t.to_handle)
-        if digest.with_active_threats:
-            body.append(t.threats_line(digest.with_active_threats))
-        if digest.new_threats_24h:
-            body.append(
-                t.new_threats_line(
-                    digest.new_threats_24h, settings.THREAT_ALERT_MAX_AGE_HOURS
-                )
-            )
-        if digest.with_high_severity_updates:
-            body.append(t.updates_line(digest.with_high_severity_updates))
-        if digest.needs_verification:
-            body.append(t.verify_line(digest.needs_verification))
+    if priorities:
+        body.append(t.priorities)
+        body += [f"  {rank}. {line}" for rank, line in enumerate(priorities, 1)]
         body.append("")
-    else:
-        body += [t.nothing_urgent, ""]
+
+    body += _since_block(t, digest)
+
+    than = _than(t, digest)
+
+    def moved(name: str) -> str:
+        """« (+2 depuis hier) » after a figure that moved, nothing otherwise."""
+        change = digest.change(name)
+        if not change or than is None:
+            return ""
+        return f" ({'+' if change > 0 else '−'}{abs(change)} {than})"
 
     body += [
         t.current_state,
         t.outdated_antivirus(digest.outdated_antivirus),
-        t.wu_pending(digest.wu_pending),
-        t.reboot_required(digest.reboot_required),
-        t.inactive(digest.inactive_after_days, digest.inactive),
+        t.wu_pending(digest.wu_pending) + moved("wu_pending"),
+        t.reboot_required(digest.reboot_required) + moved("reboot_required"),
+        t.inactive(digest.inactive_after_days, digest.inactive) + moved("inactive"),
         "",
     ]
 
@@ -389,7 +506,7 @@ def render_digest(
 
     if licenses:
         body.append(t.title_licenses)
-        body += _license_lines(t, licenses)
+        body += license_lines(t, licenses)
         body.append("")
 
     body += _bullet_block(
@@ -406,7 +523,7 @@ def render_digest(
     return subject, "\n".join(body)
 
 
-def _license_lines(t: DigestTexts, licenses: list[LicenseState]) -> list[str]:
+def license_lines(t: DigestTexts, licenses: list[LicenseState]) -> list[str]:
     """A line per finding: a licence both over its count and ending has two.
     The dates are the contract's own days, printed as such (no zone)."""
     lines = []
@@ -448,7 +565,7 @@ class PlannedDigest:
 
 async def plan_daily_digest(session: AsyncSession) -> list[PlannedDigest]:
     """Every digest the run would queue, without queueing anything — what the
-    weekly reminder asks to know which owners already have their tasks in
+    weekly review asks to know which owners already have their tasks in
     today's digest.
 
     The parc's sections go only to accounts that read postes
@@ -543,7 +660,9 @@ async def send_daily_digest(session: AsyncSession) -> int:
             )
         else:
             subject, body = render_tasks_digest(plan.personal, utcnow(), language)
-        if queue_email(session, to=plan.user.email, subject=subject, text=body):
+        if queue_email(
+            session, to=plan.user.email, subject=subject, text=body, tone=Tone.DAILY
+        ):
             queued += 1
     await session.commit()
     logger.info("Daily digest queued for %d/%d recipient(s)", queued, len(planned))

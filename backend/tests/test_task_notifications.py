@@ -243,11 +243,15 @@ async def test_weekly_reminder_goes_to_owners_with_something_due(
         json={"maintenance_owner_id": quiet_id},
     )
 
-    assert await tasks.send_maintenance_reminders(db_session) == 1
-    queued = await _queued(db_session)
-    assert [q.to_address for q in queued] == ["tech@test.local"]
-    assert "vos maintenances" in queued[0].subject
-    assert "A (sans salle) — en retard" in queued[0].body
+    assert await tasks.send_maintenance_reminders(db_session) == 2
+    queued = {q.to_address: q for q in await _queued(db_session)}
+    # The admin follows the parc on the daily digest: the week, and no task —
+    # nothing of theirs is due. The quiet account gets nothing at all.
+    assert set(queued) == {"admin@test.local", "tech@test.local"}
+    assert "bilan de la semaine" in queued["tech@test.local"].subject
+    assert "A (sans salle) — en retard" in queued["tech@test.local"].body
+    assert "CE QUI S'EST PASSÉ" in queued["admin@test.local"].body
+    assert "VOS TÂCHES" not in queued["admin@test.local"].body
 
 
 def test_weekly_schedule_lands_on_the_asked_morning():
@@ -451,9 +455,9 @@ async def test_the_digest_reads_well(client, db_session, mailgun_configured):
 async def test_the_reminder_morning_carries_the_block_once(
     client, db_session, mailgun_configured
 ):
-    """On the reminder's morning, an owner on the daily digest finds « VOS
-    TÂCHES » in the digest and gets no reminder repeating it; an owner on
-    « alertes immédiates » gets the reminder."""
+    """On the review's morning, an owner on the daily digest finds « VOS
+    TÂCHES » in the digest and the week alone in the review; an owner on
+    « alertes immédiates » finds the block in the review."""
     from app.features.notification import digest, tasks
 
     admin, _ = await _admin(client, db_session)
@@ -477,28 +481,31 @@ async def test_the_reminder_morning_carries_the_block_once(
     await _clear_outbox(db_session)
 
     await digest.send_daily_digest(db_session)
-    assert await tasks.send_maintenance_reminders(db_session) == 1
-    queued = await _queued(db_session)
-    by_address: dict[str, list[str]] = {}
-    for q in queued:
-        by_address.setdefault(q.to_address, []).append(q.subject)
-    assert len(by_address["tech@test.local"]) == 1
-    assert "parc du" in by_address["tech@test.local"][0]
-    assert by_address["instant@test.local"] == [
-        next(q.subject for q in queued if q.to_address == "instant@test.local")
-    ]
-    assert "vos maintenances" in by_address["instant@test.local"][0]
-    assert "(UTC)" in by_address["instant@test.local"][0]
+    # The admin and the technician on the daily digest, and the owner on
+    # « alertes immédiates ».
+    assert await tasks.send_maintenance_reminders(db_session) == 3
+    by_address: dict[str, list] = {}
+    for q in await _queued(db_session):
+        by_address.setdefault(q.to_address, []).append(q)
+    digest_mail, review = by_address["tech@test.local"]
+    assert "parc du" in digest_mail.subject
+    assert "VOS TÂCHES" in digest_mail.body
+    assert "bilan de la semaine" in review.subject
+    assert "VOS TÂCHES" not in review.body
+    (instant,) = by_address["instant@test.local"]
+    assert "bilan de la semaine" in instant.subject
+    assert "(UTC)" in instant.subject
+    assert "VOS TÂCHES" in instant.body
 
 
 async def test_a_failing_fleet_digest_does_not_cost_the_reminder(
     client, db_session, engine, mailgun_configured, monkeypatch
 ):
-    """The reminder asks the digest who already has « VOS TÂCHES » this
+    """The review asks the digest who already has « VOS TÂCHES » this
     morning. A digest that cannot be planned — a query of the fleet's
-    sections failing — took the week's reminder down with it; the reminder
-    now goes to every owner, and the worker's transaction survives the
-    failed query (the week it records, the mails it queues)."""
+    sections failing — took the week's mail down with it; every owner is
+    now told their tasks, and the worker's transaction survives the failed
+    query (the week it records, the mails it queues)."""
     from sqlalchemy import text
 
     from app.core import worker
@@ -520,12 +527,13 @@ async def test_a_failing_fleet_digest_does_not_cost_the_reminder(
 
     monkeypatch.setattr(digest, "plan_daily_digest", broken_plan)
     monkeypatch.setattr(worker, "engine", engine)
-    assert await worker.send_maintenance_reminders() == 1
-    queued = await _queued(db_session)
-    # On the daily digest, and reminded all the same: better told twice than
-    # not at all.
-    assert [q.to_address for q in queued] == ["tech@test.local"]
-    assert "vos maintenances" in queued[0].subject
+    assert await worker.send_maintenance_reminders() == 2
+    queued = {q.to_address: q for q in await _queued(db_session)}
+    # On the daily digest, and told their tasks all the same: better told
+    # twice than not at all.
+    assert set(queued) == {"admin@test.local", "tech@test.local"}
+    assert "bilan de la semaine" in queued["tech@test.local"].subject
+    assert "VOS TÂCHES" in queued["tech@test.local"].body
     week = await setting_crud.get_value(
         db_session, worker.LAST_RUN_KEYS["maintenance_reminders"]
     )

@@ -251,7 +251,7 @@ async def test_the_drain_sends_with_the_policy_in_the_database(
     )
     used = []
 
-    async def _capture(subject, text, to, *, policy):
+    async def _capture(subject, text, to, *, policy, html=None):
         used.append(policy)
         return True
 

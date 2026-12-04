@@ -18,6 +18,7 @@ from app.features.alert.crud import OpenedAlert
 from app.features.alert.models import AlertRule
 from app.features.machine.models import Machine
 from app.features.notification.language import mail_language, texts_for
+from app.features.notification.layout import Tone
 from app.features.notification.outbox import queue_email
 from app.features.notification.recipients import users_for
 from app.features.setting.email_policy import email_policy
@@ -34,19 +35,19 @@ class DiskAlertTexts:
     subject: str
     intro: str
     disk: str
-    machine: str
+    action: str
     open_page: str
     footer: str
 
 
 FR = DiskAlertTexts(
     subject="{project} — disque en mauvaise santé sur {name}",
-    intro=(
-        "Windows signale un disque en mauvaise santé sur le poste {name}. "
-        "Sauvegardez ses données avant de le remplacer."
-    ),
+    intro="Windows signale un disque en mauvaise santé sur le poste {name}.",
     disk="  • {model} — état : {health}",
-    machine="Poste : {name}",
+    action=(
+        "À faire maintenant : sauvegardez les données du poste, puis faites "
+        "remplacer le disque."
+    ),
     open_page="Ouvrir la fiche du poste : {url}",
     footer=(
         "Vous recevez ce message parce que votre compte est réglé sur les alertes "
@@ -56,12 +57,9 @@ FR = DiskAlertTexts(
 
 EN = DiskAlertTexts(
     subject="{project} — unhealthy disk on {name}",
-    intro=(
-        "Windows reports an unhealthy disk on the computer {name}. "
-        "Back up its data before replacing it."
-    ),
+    intro="Windows reports an unhealthy disk on the computer {name}.",
     disk="  • {model} — health: {health}",
-    machine="Computer: {name}",
+    action="Do this now: back up the computer's data, then have the disk replaced.",
     open_page="Open the computer's page: {url}",
     footer=(
         "You receive this message because your account is set to immediate "
@@ -83,11 +81,11 @@ def render_disk_alert(
         lines.append(
             t.disk.format(model=disk.get("model") or "?", health=disk.get("health"))
         )
-    lines += ["", t.machine.format(name=name), ""]
+    lines += ["", t.action]
     if settings.console_base_url:
         url = f"{settings.console_base_url}/machines/{machine.id}"
-        lines += [t.open_page.format(url=url), ""]
-    lines.append(t.footer)
+        lines.append(t.open_page.format(url=url))
+    lines += ["", t.footer]
     return t.subject.format(project=settings.PROJECT_NAME, name=name), "\n".join(lines)
 
 
@@ -124,6 +122,8 @@ async def queue_alert_mails(session: AsyncSession, opened: list[OpenedAlert]) ->
             subject, text = render_disk_alert(
                 machine, alert, mail_language(user.language)
             )
-            if queue_email(session, to=user.email, subject=subject, text=text):
+            if queue_email(
+                session, to=user.email, subject=subject, text=text, tone=Tone.URGENT
+            ):
                 queued += 1
     return queued

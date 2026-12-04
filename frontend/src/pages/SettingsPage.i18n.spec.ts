@@ -197,7 +197,7 @@ describe('SettingsPage in English', () => {
     expect(text).not.toMatch(/[éèàùç«»]/);
     expect(text).not.toMatch(/\b(jours|heures|valeur|serveur|Enregistrer|oui|non)\b/);
 
-    expect(optionLabels(app, 'Day of the maintenance reminder (UTC)')[0]).toBe('Monday');
+    expect(optionLabels(app, 'Day of the weekly review (UTC)')[0]).toBe('Monday');
     expect(optionLabels(app, 'Time of the daily digest (UTC)')[8]).toBe('8:00 UTC');
     expect(optionLabels(app, 'Security')).toEqual([
       'STARTTLS (port 587)',
@@ -244,7 +244,7 @@ describe('SettingsPage in English', () => {
     expect(app.text()).toContain('Paramètres');
     expect(app.text()).toContain('Port UDP du paquet magique');
     expect(app.text()).toContain('2147483648 (2 Gio)');
-    expect(optionLabels(app, 'Jour du rappel des maintenances (UTC)')[0]).toBe('Lundi');
+    expect(optionLabels(app, 'Jour du bilan hebdomadaire (UTC)')[0]).toBe('Lundi');
 
     setLocale('en');
     await nextTick();
@@ -252,7 +252,7 @@ describe('SettingsPage in English', () => {
     expect(app.text()).toContain('UDP port of the magic packet');
     expect(app.text()).toContain('2147483648 (2 GiB)');
     expect(app.text()).not.toContain('Paramètres');
-    expect(optionLabels(app, 'Day of the maintenance reminder (UTC)')[0]).toBe('Monday');
+    expect(optionLabels(app, 'Day of the weekly review (UTC)')[0]).toBe('Monday');
     app.unmount();
   });
 
