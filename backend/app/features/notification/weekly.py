@@ -6,17 +6,15 @@ cannot: where the parc stands against a week ago (the photos of the parc,
 ``trend``), what happened in between (``activity``), and — still — the
 reader's own tasks.
 
-Who receives it, on the parc's reminder morning:
+Who receives it, on the parc's reminder morning: the owners with a
+maintenance overdue or due soon, as the reminder did — and nobody else. An
+account that only follows the parc has its digest; a weekly mail to every
+reader would be one more mail nobody asked for.
 
-* the owners with a maintenance overdue or due soon, as the reminder did;
-* the accounts on the daily digest that read the postes — the people who
-  asked to be told about the parc whatever happened. « Seulement s'il y a du
-  nouveau » asked for the opposite, and gets no review for following the
-  parc. One whose digest of the same morning
-  already carries « VOS TÂCHES » reads the week alone in the review.
-
-Never an account on « aucun e-mail », and never the figures of the parc to an
-account that does not read the postes: its review is its tasks alone.
+An owner whose digest of the same morning already carries « VOS TÂCHES »
+reads the week alone in the review. Never an account on « aucun e-mail », and
+never the figures of the parc to an account that does not read the postes:
+its review is its tasks alone.
 """
 
 import logging
@@ -48,7 +46,7 @@ from app.features.setting.crud import license_expiry_days
 from app.features.setting.email_policy import email_policy
 from app.features.trend import crud as trend_crud
 from app.features.user import crud as user_crud
-from app.features.user.models import EmailPreference, Language, User
+from app.features.user.models import Language, User
 from app.features.user.permissions import Action, Resource, has_permission
 from app.features.user.scope import Scope
 
@@ -205,13 +203,12 @@ async def send_weekly_review(session: AsyncSession) -> int:
         if not _wants_mail(user):
             continue
         block, maintenance_due = await _personal_block(session, user, now, fleet=fleet)
+        if not maintenance_due:
+            continue
         authority = await user_crud.user_authority(session, user.id)
         reads = has_permission(
             authority.permissions, Resource.MACHINE.value, Action.READ.value
         )
-        follows = reads and user.email_preference == EmailPreference.DIGEST_DAILY.value
-        if not (maintenance_due or follows):
-            continue
 
         week: Week | None = None
         if reads:

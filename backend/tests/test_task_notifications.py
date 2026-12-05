@@ -243,15 +243,13 @@ async def test_weekly_reminder_goes_to_owners_with_something_due(
         json={"maintenance_owner_id": quiet_id},
     )
 
-    assert await tasks.send_maintenance_reminders(db_session) == 2
+    assert await tasks.send_maintenance_reminders(db_session) == 1
     queued = {q.to_address: q for q in await _queued(db_session)}
-    # The admin follows the parc on the daily digest: the week, and no task —
-    # nothing of theirs is due. The quiet account gets nothing at all.
-    assert set(queued) == {"admin@test.local", "tech@test.local"}
+    # Nothing of the admin's is due, and following the parc on the daily
+    # digest earns no review. The quiet account gets nothing at all.
+    assert set(queued) == {"tech@test.local"}
     assert "bilan de la semaine" in queued["tech@test.local"].subject
     assert "A (sans salle) — en retard" in queued["tech@test.local"].body
-    assert "CE QUI S'EST PASSÉ" in queued["admin@test.local"].body
-    assert "VOS TÂCHES" not in queued["admin@test.local"].body
 
 
 def test_weekly_schedule_lands_on_the_asked_morning():
@@ -481,9 +479,8 @@ async def test_the_reminder_morning_carries_the_block_once(
     await _clear_outbox(db_session)
 
     await digest.send_daily_digest(db_session)
-    # The admin and the technician on the daily digest, and the owner on
-    # « alertes immédiates ».
-    assert await tasks.send_maintenance_reminders(db_session) == 3
+    # The two owners; the admin, who owns nothing due, has the digest alone.
+    assert await tasks.send_maintenance_reminders(db_session) == 2
     by_address: dict[str, list] = {}
     for q in await _queued(db_session):
         by_address.setdefault(q.to_address, []).append(q)
@@ -527,11 +524,12 @@ async def test_a_failing_fleet_digest_does_not_cost_the_reminder(
 
     monkeypatch.setattr(digest, "plan_daily_digest", broken_plan)
     monkeypatch.setattr(worker, "engine", engine)
-    assert await worker.send_maintenance_reminders() == 2
+    assert await worker.send_maintenance_reminders() == 1
     queued = {q.to_address: q for q in await _queued(db_session)}
     # On the daily digest, and told their tasks all the same: better told
     # twice than not at all.
-    assert set(queued) == {"admin@test.local", "tech@test.local"}
+    assert set(queued) == {"tech@test.local"}
+    assert "VOS TÂCHES" in queued["tech@test.local"].body
     assert "bilan de la semaine" in queued["tech@test.local"].subject
     assert "VOS TÂCHES" in queued["tech@test.local"].body
     week = await setting_crud.get_value(
