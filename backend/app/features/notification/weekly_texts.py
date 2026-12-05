@@ -66,9 +66,9 @@ FR = WeeklyTexts(
     checks_closed=lambda n: f"  Vérifications clôturées : {n}",
     quiet_week="  Aucun événement cette semaine.",
     footer=(
-        "Vous recevez ce bilan chaque semaine parce que vous suivez le parc ou "
-        "êtes responsable de la maintenance de salles ou de postes. Réglez vos "
-        "e-mails dans la console, page « Mon compte »."
+        "Vous recevez ce bilan parce qu'une maintenance dont vous êtes "
+        "responsable est en retard ou arrive à échéance. Réglez vos e-mails "
+        "dans la console, page « Mon compte »."
     ),
 )
 
@@ -94,9 +94,8 @@ EN = WeeklyTexts(
     checks_closed=lambda n: f"  Checks closed: {n}",
     quiet_week="  Nothing happened this week.",
     footer=(
-        "You receive this review every week because you follow the fleet or "
-        "own the maintenance of rooms or computers. Choose your e-mails in "
-        "the console, under My account."
+        "You receive this review because maintenance you own is overdue or "
+        "due soon. Choose your e-mails in the console, under My account."
     ),
 )
 

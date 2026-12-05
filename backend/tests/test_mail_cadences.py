@@ -176,9 +176,13 @@ async def test_the_review_compares_the_last_photo_with_the_one_a_week_before(
         {"total": 10, "machines_with_alerts": 5, "open_checks": 1},
     )
     await _machine(db_session, "PC-NEW", days_ago=2)
-    await _user(db_session, "daily@test.local", [BuiltinGroup.ADMIN], "digest_daily")
-    # « Seulement s'il y a du nouveau » asked not to be mailed on quiet days,
-    # « alertes immédiates » asked for alerts: neither follows the week.
+    owner = await _user(
+        db_session, "daily@test.local", [BuiltinGroup.ADMIN], "digest_daily"
+    )
+    await _machine(db_session, "PC-LATE", days_ago=400, maintenance_owner_id=owner)
+    # Reading the parc is not owning its maintenance: whatever their cadence,
+    # the accounts with nothing due get no review.
+    await _user(db_session, "reader@test.local", [BuiltinGroup.ADMIN], "digest_daily")
     await _user(db_session, "events@test.local", [BuiltinGroup.ADMIN], "digest_events")
     await _user(db_session, "now@test.local", [BuiltinGroup.ADMIN], "immediate")
 
