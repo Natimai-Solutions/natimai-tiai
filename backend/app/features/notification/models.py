@@ -45,6 +45,10 @@ class EmailOutbox(SQLModel, table=True):
     to_address: str
     subject: str
     body: str
+    # The same mail formatted (``layout.html_mail``), sent beside ``body`` as
+    # the HTML alternative. NULL on a row queued before the column existed:
+    # that mail leaves as plain text, as it was written.
+    html: str | None = None
     # Stored as a plain string; EmailStatus is a str enum used as constants.
     status: str = Field(default=EmailStatus.PENDING)
     attempts: int = Field(default=0)

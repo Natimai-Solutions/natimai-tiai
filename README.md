@@ -181,8 +181,9 @@ gère naturellement les postes éteints.
   information : c'est le réglage par défaut. Le résumé se termine par ce qui
   est *à vous* : les vérifications qu'on vous a affectées, les maintenances
   dont vous êtes responsable. Une vérification affectée est annoncée sur le
-  moment, et chaque responsable reçoit un rappel hebdomadaire de ses
-  maintenances dues. Chaque e-mail passe par une file en base et est réessayé
+  moment. Une fois par semaine, un bilan compare le parc à la semaine
+  précédente et rappelle à chaque responsable ses maintenances dues. Les
+  e-mails partent en HTML avec leur version texte. Chaque e-mail passe par une file en base et est réessayé
   en cas d'incident d'envoi : un courrier décidé n'est jamais perdu. L'envoi
   (Mailgun ou n'importe quel serveur SMTP) se règle depuis la page Paramètres,
   identifiants chiffrés en base, avec un bouton d'e-mail de test.

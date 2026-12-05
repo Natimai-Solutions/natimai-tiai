@@ -1,6 +1,6 @@
 """The texts of the mail about somebody's tasks (``tasks.py``), in French and
 in English: the assignment of a verification, the « VOS TÂCHES » block of the
-digest, the weekly maintenance reminder.
+digest and of the week's review.
 
 The French is the mail as it has always read, word for word — pinned by
 ``tests/test_mail_languages.py``.
@@ -38,10 +38,6 @@ class TasksTexts:
     overdue: str
     due_soon: str
     see: Callable[[str], str]
-    # --- the weekly reminder
-    reminder_subject: Callable[[str, str], str]
-    reminder_intro: str
-    reminder_footer: str
 
 
 FR = TasksTexts(
@@ -74,13 +70,7 @@ FR = TasksTexts(
     loose_line=lambda name, state: f"    • {name} (sans salle) — {state}",
     overdue="en retard",
     due_soon="à échéance",
-    see=lambda link: f"  Voir : {link}",
-    reminder_subject=lambda project, date: f"{project} — vos maintenances au {date}",
-    reminder_intro="Rappel hebdomadaire de ce qui vous attend.",
-    reminder_footer=(
-        "Vous recevez ce message parce que vous êtes responsable de la maintenance "
-        "de salles ou de postes. Réglez vos e-mails dans la console, page « Mon compte »."
-    ),
+    see=lambda link: f"  Voir vos tâches : {link}",
 )
 
 EN = TasksTexts(
@@ -108,13 +98,7 @@ EN = TasksTexts(
     loose_line=lambda name, state: f"    • {name} (no room) — {state}",
     overdue="overdue",
     due_soon="due soon",
-    see=lambda link: f"  View: {link}",
-    reminder_subject=lambda project, date: f"{project} — your maintenance on {date}",
-    reminder_intro="Weekly reminder of what is waiting for you.",
-    reminder_footer=(
-        "You receive this message because you own the maintenance of rooms or "
-        "computers. Choose your e-mails in the console, under My account."
-    ),
+    see=lambda link: f"  View your tasks: {link}",
 )
 
 TEXTS: dict[Language, TasksTexts] = {Language.FR: FR, Language.EN: EN}

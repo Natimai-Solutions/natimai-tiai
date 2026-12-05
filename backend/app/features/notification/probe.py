@@ -19,6 +19,7 @@ import httpx
 
 from app.features.notification.email import send_email
 from app.features.notification.language import mail_language
+from app.features.notification.layout import Tone, html_mail
 from app.features.notification.probe_texts import probe_mail
 from app.features.setting.email_policy import EmailPolicy
 
@@ -347,7 +348,13 @@ async def send_test(
     subject, text = probe_mail(bounded, mail_language(language))
     try:
         sent = await asyncio.wait_for(
-            send_email(subject, text, [to], policy=bounded),
+            send_email(
+                subject,
+                text,
+                [to],
+                policy=bounded,
+                html=html_mail(subject, text, Tone.ACCOUNT),
+            ),
             timeout=_OVERALL_TIMEOUT_SECONDS,
         )
     except Exception as exc:

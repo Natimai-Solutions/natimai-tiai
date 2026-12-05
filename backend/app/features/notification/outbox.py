@@ -24,6 +24,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import settings
 from app.features.base import utcnow
 from app.features.notification.email import send_email
+from app.features.notification.layout import Tone, html_mail
 from app.features.notification.models import EmailOutbox, EmailStatus
 from app.features.setting.email_policy import current_policy, email_policy
 
@@ -36,8 +37,20 @@ RETRY_BASE_SECONDS = 60
 RETRY_MAX_SECONDS = 3600
 
 
-def queue_email(session: AsyncSession, *, to: str, subject: str, text: str) -> bool:
+def queue_email(
+    session: AsyncSession,
+    *,
+    to: str,
+    subject: str,
+    text: str,
+    tone: Tone = Tone.ACTION,
+) -> bool:
     """Add one mail to the outbox, inside the caller's open transaction.
+
+    ``text`` is the mail; its HTML alternative is derived from it here
+    (``layout.html_mail``), in the colours of ``tone`` — the cadence the mail
+    belongs to. Stored with the row, so a retried mail is the one that was
+    queued, whatever the layout became since.
 
     No commit here: the row must live or die with whatever the caller is about
     to commit (a reset token, a batch of detections). Returns False without
@@ -52,7 +65,14 @@ def queue_email(session: AsyncSession, *, to: str, subject: str, text: str) -> b
     """
     if not current_policy().enabled or not to:
         return False
-    session.add(EmailOutbox(to_address=to, subject=subject, body=text))
+    session.add(
+        EmailOutbox(
+            to_address=to,
+            subject=subject,
+            body=text,
+            html=html_mail(subject, text, tone),
+        )
+    )
     return True
 
 
@@ -103,10 +123,12 @@ async def send_pending(
         .order_by(col(EmailOutbox.created_at))
         .limit(batch_size)
     )
-    due = [(r.id, r.to_address, r.subject, r.body, r.attempts) for r in rows.all()]
+    due = [
+        (r.id, r.to_address, r.subject, r.body, r.html, r.attempts) for r in rows.all()
+    ]
     session.expunge_all()
     sent = 0
-    for row_id, to_address, subject, body, attempts in due:
+    for row_id, to_address, subject, body, html, attempts in due:
         if stop is not None and stop.is_set():
             logger.info("Outbox: stop asked, the rest waits for the next start")
             break
@@ -118,7 +140,7 @@ async def send_pending(
             break
         try:
             ok = await send_email(
-                subject=subject, text=body, to=[to_address], policy=policy
+                subject=subject, text=body, to=[to_address], policy=policy, html=html
             )
             # False means the provider is no longer configured — the guard in
             # queue_email was passed once, so treat it like any other failure

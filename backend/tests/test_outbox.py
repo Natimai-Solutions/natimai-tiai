@@ -27,11 +27,17 @@ class _Mailgun:
         self.failing: set[str] = set()
 
     async def __call__(
-        self, subject: str, text: str, to: list[str] | None = None, *, policy=None
+        self,
+        subject: str,
+        text: str,
+        to: list[str] | None = None,
+        *,
+        policy=None,
+        html: str | None = None,
     ):
         if to and to[0] in self.failing:
             raise RuntimeError("mailgun said no")
-        self.sent.append({"subject": subject, "text": text, "to": to})
+        self.sent.append({"subject": subject, "text": text, "to": to, "html": html})
         return True
 
 
@@ -99,6 +105,9 @@ async def test_drain_sends_the_due_mail_and_marks_it_sent(
     ]
     assert all(r.sent_at is not None for r in rows)
     assert [call["to"] for call in mailgun.sent] == [["a@test.local"], ["b@test.local"]]
+    # Each mail leaves with the HTML twin that was queued with it.
+    assert [call["html"] for call in mailgun.sent] == [r.html for r in rows]
+    assert all("corps" in r.html and "<html>" in r.html for r in rows)
 
 
 async def test_a_mail_not_yet_due_waits_its_turn(
@@ -248,7 +257,7 @@ async def test_a_kill_mid_drain_keeps_what_was_delivered(
     await _queue(db_session, 5)
     sent: list[str] = []
 
-    async def deliver_then_die(subject, text, to, *, policy=None):
+    async def deliver_then_die(subject, text, to, *, policy=None, html=None):
         if len(sent) == 2:
             raise asyncio.CancelledError  # the process going down
         sent.append(to[0])
@@ -276,7 +285,7 @@ async def test_a_drain_stops_starting_mails_past_its_budget(
 
     await _queue(db_session, 6)
 
-    async def slow(subject, text, to, *, policy=None):
+    async def slow(subject, text, to, *, policy=None, html=None):
         await asyncio.sleep(0.2)
         return True
 
@@ -304,7 +313,7 @@ async def test_a_drain_starts_no_mail_once_the_stop_is_asked(
     stop = asyncio.Event()
     delivered: list[str] = []
 
-    async def deliver(subject, text, to, *, policy=None):
+    async def deliver(subject, text, to, *, policy=None, html=None):
         delivered.append(to[0])
         if len(delivered) == 2:
             stop.set()

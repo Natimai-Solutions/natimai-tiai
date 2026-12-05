@@ -9,8 +9,9 @@ fleet-wide broadcast:
 * a personal block at the end of the daily digest, for whoever receives one:
   the verifications assigned to them, the rooms and postes they own that are
   overdue or due soon;
-* a weekly reminder to every owner with something due, on a morning of the
-  deployment's choice (``MAINTENANCE_REMINDER_WEEKDAY``).
+* the same block in the week's review (``weekly.py``), sent on a morning of
+  the deployment's choice (``MAINTENANCE_REMINDER_WEEKDAY``) to every owner
+  with something due.
 
 Queued through the outbox like everything else; nothing here sends.
 """
@@ -39,7 +40,6 @@ from app.features.notification.outbox import queue_email
 from app.features.notification.tasks_texts import TEXTS, TasksTexts
 from app.features.room.models import Building, Room
 from app.features.setting import crud as setting_crud
-from app.features.setting.email_policy import email_policy
 from app.features.user.models import EmailPreference, User
 
 logger = logging.getLogger(__name__)
@@ -186,8 +186,8 @@ async def _personal_block(
     *,
     fleet: FleetMaintenance | None = None,
 ) -> tuple[list[str], bool]:
-    """``personal_block``, and whether it names a maintenance due — what the
-    weekly reminder is about."""
+    """``personal_block``, and whether it names a maintenance due — what makes
+    an owner a reader of the week's review."""
     t = _texts(user)
     now = now or utcnow()
     cap = settings.NOTIFICATION_MAX_ITEMS
@@ -289,60 +289,16 @@ async def _personal_block(
     return out, maintenance_due
 
 
-# --- The weekly reminder --------------------------------------------------------
+# --- The weekly mail -----------------------------------------------------------
 
 
 async def send_maintenance_reminders(session: AsyncSession) -> int:
-    """One mail per owner with a maintenance overdue or due soon, on the
-    parc's reminder morning. Returns how many were queued. Owners with
-    nothing due, and accounts on « aucun e-mail », get nothing."""
-    if not (await email_policy(session)).enabled:
-        logger.info("Maintenance reminders: no e-mail provider is configured")
-        return 0
-    from app.features.notification.digest import plan_daily_digest
+    """The weekly mail, on the parc's reminder morning. It was a reminder of
+    the maintenances due; it is now the week's review, which still carries
+    them (``weekly.send_weekly_review``). Returns how many were queued."""
+    from app.features.notification.weekly import send_weekly_review
 
-    users = await session.exec(select(User).where(col(User.is_active).is_(True)))
-    now = utcnow()
-    # The reminder goes out at the digest's hour: an owner whose digest of
-    # this morning already carries « VOS TÂCHES » would read the same block
-    # twice. They have it there; the reminder is for the others.
-    #
-    # Asked under a savepoint, and answered « nobody » when it fails: the
-    # digest's plan reads the whole parc (every section of every scope), and
-    # a failure there must not cost the owners their week's reminder — nor
-    # the caller its transaction, which carries the worker's record of the
-    # week. The price is an owner told twice, should the digest then go out.
-    in_digest: set[uuid.UUID] = set()
-    try:
-        async with session.begin_nested():
-            in_digest = {
-                plan.user.id
-                for plan in await plan_daily_digest(session)
-                if plan.personal
-            }
-    except Exception:
-        logger.warning(
-            "Maintenance reminders: today's digest could not be planned, "
-            "every owner is reminded",
-            exc_info=True,
-        )
-    # Once for the run: the parc, and who reaches what.
-    fleet = await fleet_maintenance(session, now)
-    queued = 0
-    for user in users.all():
-        if not _wants_mail(user) or user.id in in_digest:
-            continue
-        block, maintenance_due = await _personal_block(session, user, now, fleet=fleet)
-        if not maintenance_due:
-            continue
-        t = _texts(user)
-        subject = t.reminder_subject(settings.PROJECT_NAME, mail_date(now))
-        body = [t.reminder_intro, "", *block, t.reminder_footer]
-        if queue_email(session, to=user.email, subject=subject, text="\n".join(body)):
-            queued += 1
-    await session.commit()
-    logger.info("Maintenance reminders: %d queued", queued)
-    return queued
+    return await send_weekly_review(session)
 
 
 async def user_by_id(session: AsyncSession, user_id: uuid.UUID | None) -> User | None:

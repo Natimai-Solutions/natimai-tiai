@@ -22,7 +22,11 @@ from app.features.setting.email_policy import EmailPolicy
 
 
 def _build_message(
-    policy: EmailPolicy, subject: str, text: str, to: list[str]
+    policy: EmailPolicy,
+    subject: str,
+    text: str,
+    to: list[str],
+    html: str | None = None,
 ) -> EmailMessage:
     sender = policy.from_email or ""
     msg = EmailMessage()
@@ -33,6 +37,10 @@ def _build_message(
     domain = sender.rsplit("@", 1)[-1] if "@" in sender else None
     msg["Message-ID"] = make_msgid(domain=domain)
     msg.set_content(text)
+    if html:
+        # multipart/alternative, the plain text first: a client shows the
+        # last part it can render, and one that renders no HTML has the text.
+        msg.add_alternative(html, subtype="html")
     return msg
 
 
@@ -124,9 +132,15 @@ async def _in_thread(policy: EmailPolicy, msg: EmailMessage) -> None:
 
 
 async def send_email(
-    subject: str, text: str, to: list[str], *, policy: EmailPolicy
+    subject: str,
+    text: str,
+    to: list[str],
+    *,
+    policy: EmailPolicy,
+    html: str | None = None,
 ) -> bool:
-    """Send a plain-text e-mail through the policy's SMTP server.
+    """Send an e-mail through the policy's SMTP server: plain text, with its
+    HTML alternative when ``html`` is given.
 
     Returns False (no-op) when SMTP is not configured, or when handed no
     recipient — the same contract as the Mailgun client, and for the same
@@ -134,6 +148,6 @@ async def send_email(
     """
     if not policy.smtp_configured or not to:
         return False
-    msg = _build_message(policy, subject, text, to)
+    msg = _build_message(policy, subject, text, to, html)
     await _in_thread(policy, msg)
     return True

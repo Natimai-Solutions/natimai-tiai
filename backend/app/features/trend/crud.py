@@ -2,8 +2,9 @@
 
 import calendar
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import Integer, and_, cast, false, func, or_
 from sqlmodel import col, select
@@ -253,3 +254,44 @@ async def period(session: AsyncSession, months: int, now: datetime) -> Period:
         start=windows.local_to_utc(first_day, time(0, 0), policy.zone),
         end=windows.local_to_utc(cursor, time(0, 0), policy.zone),
     )
+
+
+async def local_day(session: AsyncSession, now: datetime) -> date:
+    """``now``'s day in the zone the photos are dated in — that of the last
+    one taken; UTC while there is none, or should its zone be unknown here."""
+    name = await session.scalar(
+        select(col(TrendDay.zone)).order_by(col(TrendDay.day).desc()).limit(1)
+    )
+    zone: tzinfo = UTC
+    if name:
+        try:
+            zone = ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            zone = UTC
+    return now.astimezone(zone).date()
+
+
+async def photo_before(
+    session: AsyncSession, scope: Scope | None, keys: list[str], day: date
+) -> tuple[date, dict[str, int]] | None:
+    """The sums of ``keys`` over the cells of ``scope`` on the last day
+    photographed strictly before ``day`` — what the dashboard said then, for
+    a mail that tells what changed since. None when no such day was kept."""
+    found = await session.scalar(
+        select(func.max(col(TrendDay.day))).where(col(TrendDay.day) < day)
+    )
+    if found is None:
+        return None
+    values = await _sums(session, scope, [found], keys)
+    return found, dict(zip(keys, values.get(found, [0] * len(keys)), strict=True))
+
+
+async def first_photo(
+    session: AsyncSession, scope: Scope | None, keys: list[str]
+) -> tuple[date, dict[str, int]] | None:
+    """The sums of ``keys`` on the first day ever photographed, or None."""
+    found = await session.scalar(select(func.min(col(TrendDay.day))))
+    if found is None:
+        return None
+    values = await _sums(session, scope, [found], keys)
+    return found, dict(zip(keys, values.get(found, [0] * len(keys)), strict=True))

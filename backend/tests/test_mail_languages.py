@@ -1,12 +1,11 @@
 """Every mail in its reader's language (plan ``dev/plan-console-bilingue.md``, I4).
 
-The French of each mail is pinned word for word — subject and body — by
-``tests/data/mail_texts.json``: it was captured from the mails as they read
-before they learnt English, and an installation that sets nothing must keep
-receiving exactly those. The English beside it is pinned the same way.
+Each mail is pinned word for word — subject and body, French and English —
+by ``tests/data/mail_texts.json``: a wording changes there on purpose or not
+at all, and an installation that sets nothing keeps receiving the French.
 
-The rendering cases are pure (no database) except the weekly reminder, which
-reads the « VOS TÂCHES » block off real rows, and the routing tests at the
+The rendering cases are pure (no database) except the weekly review, which
+reads the week and the « VOS TÂCHES » block off real rows, and the routing tests at the
 end (who gets which language), which require TIAI_TEST_DATABASE_URL.
 """
 
@@ -148,7 +147,7 @@ def _alert_one(language):
 def _captured(monkeypatch, module) -> dict[str, tuple[str, str]]:
     captured: dict[str, tuple[str, str]] = {}
 
-    def fake_queue(session, *, to, subject, text):
+    def fake_queue(session, *, to, subject, text, tone=None):
         captured["mail"] = (subject, text)
         return True
 
@@ -398,10 +397,12 @@ async def _clear_outbox(db_session):
 
 
 @pytest.mark.parametrize("language", list(Language))
-async def test_the_weekly_reminder_reads_as_pinned(
+async def test_the_weekly_review_reads_as_pinned(
     client, db_session, mail_settings, language
 ):
-    """The « VOS TÂCHES » block off real rows: verifications (one with
+    """The week's review of an owner who reads the postes, off real rows —
+    no photo of the parc yet, so no comparison; the « VOS TÂCHES » block:
+    verifications (one with
     instructions over two lines), a room and postes without one, overflow."""
     from app.features.notification import tasks
     from app.features.user.permissions import BuiltinGroup
@@ -456,10 +457,21 @@ async def test_the_weekly_reminder_reads_as_pinned(
 
     assert await tasks.send_maintenance_reminders(db_session) == 1
     mail = (await _outbox(db_session))["tech@test.local"]
-    date = tasks.mail_date(datetime.now(UTC))
+    now = datetime.now(UTC)
+    week = {
+        "{date}": tasks.mail_date(now),
+        "{first}": f"{now - timedelta(days=7):%d/%m}",
+        "{last}": f"{now:%d/%m}",
+    }
+
+    def dated(text: str) -> str:
+        for mark, value in week.items():
+            text = text.replace(mark, value)
+        return text
+
     expected = GOLDEN["reminder"][language.value]
-    assert mail.subject == expected["subject"].replace("{date}", date)
-    assert mail.body.split("\n") == expected["body"]
+    assert mail.subject == dated(expected["subject"])
+    assert mail.body.split("\n") == [dated(line) for line in expected["body"]]
 
 
 async def test_the_digest_goes_out_in_each_readers_language(
@@ -603,7 +615,7 @@ async def test_the_test_mail_is_in_the_language_of_who_asked(
 
     sent: list[tuple[str, str]] = []
 
-    async def fake_send(subject, text, to, *, policy):
+    async def fake_send(subject, text, to, *, policy, html=None):
         sent.append((subject, text))
         return True
 
