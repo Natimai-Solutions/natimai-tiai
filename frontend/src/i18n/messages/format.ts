@@ -106,7 +106,7 @@ const fr = {
     },
     digest_daily: {
       label: 'Résumé quotidien, tous les jours',
-      hint: 'Un e-mail chaque matin, même sans incident : les priorités du jour, ce qui a changé depuis la veille, l’état du parc, puis vos tâches. Un « rien à signaler » est aussi une information. Une fois par semaine s’y ajoute le bilan de la semaine.',
+      hint: 'Un e-mail chaque matin, même sans incident : les priorités du jour, ce qui a changé depuis la veille, l’état du parc, puis vos tâches. Un « rien à signaler » est aussi une information. Le bilan hebdomadaire s’y ajoute quand une de vos maintenances est due.',
     },
   },
   /** `sizeLabel` (megabytes in) and `formatSize` (bytes in). */
@@ -265,7 +265,7 @@ const en: Translation<typeof fr> = {
     },
     digest_daily: {
       label: 'Daily summary, every day',
-      hint: 'An email every morning, even with nothing wrong: the priorities of the day, what changed since the day before, the state of the fleet, then your tasks. “Nothing to report” is information too. Once a week, the week in review comes with it.',
+      hint: 'An email every morning, even with nothing wrong: the priorities of the day, what changed since the day before, the state of the fleet, then your tasks. “Nothing to report” is information too. The weekly review comes with it when maintenance of yours is due.',
     },
   },
   size: {

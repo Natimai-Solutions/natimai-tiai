@@ -194,15 +194,15 @@ async def test_an_owner_whose_poste_moved_out_of_sight_is_skipped_not_mailed(
 
     # The admin on « seulement s'il y a du nouveau »: the review carries their
     # tasks (on the daily digest, the same block would be in the digest
-    # instead). The others follow the parc: the week, and no PC-A.
+    # instead). Nobody else owns anything due: nobody else is mailed.
     admin = await db_session.get(User, uuid.UUID(admin_id))
     admin.email_preference = "digest_events"
     db_session.add(admin)
     await db_session.commit()
-    assert await tasks.send_maintenance_reminders(db_session) >= 1
+    assert await tasks.send_maintenance_reminders(db_session) == 1
     queued = await _queued(db_session)
-    assert "PC-A" in queued.pop("admin@test.local")
-    assert not any("PC-A" in body or "VOS TÂCHES" in body for body in queued.values())
+    assert set(queued) == {"admin@test.local"}
+    assert "PC-A" in queued["admin@test.local"]
 
     row = await db_session.get(Machine, t.a.id)
     await db_session.refresh(row)
@@ -255,12 +255,9 @@ async def test_an_owner_who_lost_the_rights_is_skipped_at_every_level(
 
     user = await user_crud.get_by_email(db_session, "tech@test.local")
     assert await tasks.personal_block(db_session, user) == []
-    # Whoever follows the parc gets the week's review; nobody is told about
-    # these two postes as their own.
-    await tasks.send_maintenance_reminders(db_session)
-    assert not any(
-        "VOS TÂCHES" in body for body in (await _queued(db_session)).values()
-    )
+    # Nobody owns these two postes any more: nobody gets a review.
+    assert await tasks.send_maintenance_reminders(db_session) == 0
+    assert await _queued(db_session) == {}
 
 
 async def account_headers(client, email: str) -> dict:
