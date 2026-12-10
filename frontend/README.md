@@ -199,7 +199,7 @@ Caddy, API, worker, PostgreSQL —, là où les tests unitaires et de composants
 s'arrêtent : connexion et cookie de session, rechargement qui survit grâce à
 la session seule, déconnexion qui ferme vraiment la session, commande lancée
 d'un bouton et relue sur la fiche, journal d'audit, réglage relu après
-rechargement. La CI les joue à chaque PR (job « Console (bout en bout) »).
+rechargement. La CI les joue à chaque PR (job « Console (end-to-end) »).
 
 En local, lever la stack de dev puis lancer les tests :
 

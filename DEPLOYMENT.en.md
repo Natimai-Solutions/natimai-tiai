@@ -1080,7 +1080,7 @@ which would fail the same way: the image embeds the `pg_dump` of
 Check that it is running:
 
 ```bash
-docker compose logs db-backup     # "sauvegarde OK : tiai-20260825-..."
+docker compose logs db-backup     # "backup OK: tiai-20260825-..."
 sudo ls -lh backups/              # dumps as -rw------- (root), folder as drwx------
 ```
 
@@ -1119,15 +1119,15 @@ incremental — a file already copied, unencrypted or as `.age`, is only
 is then replaced, then deleted). The folder is `700`, each file `600`. A copy
 the volume no longer contains is no longer touched and goes after
 `BACKUP_KEEP_DAYS` days: a 14-day-old dump finds its photos. A failed copy is
-reported in the log ("ECHEC de la copie des pièces jointes") and nothing is
+reported in the log ("FAILED: attachment copy") and nothing is
 purged; without the volume (compose file from before this version), a line
 says so and the dump goes ahead on its own. **Empty volume**: the database
 tells what the situation is (`psql`, the number of rows in
 `intervention_attachments`). If it still references attachments (volume
 lost, database restored before "Putting the attachments back") or cannot
 answer (table not yet created, database unreachable): nothing is purged, and
-the log says so ("volume vide, N référencée(s) en base", "volume vide et base
-muette"). If it references none (the last one was deleted): purging happens as
+the log says so ("empty volume, N referenced in the database", "empty volume and
+database silent"). If it references none (the last one was deleted): purging happens as
 usual, and the copies of the deleted photos — personal data, EXIF included —
 go after `BACKUP_KEEP_DAYS` days.
 
@@ -1175,13 +1175,13 @@ then `docker compose up -d db-backup` (the variable changes: Compose recreates
 the service, which immediately makes a dump). The log says so:
 
 ```bash
-docker compose logs --tail 5 db-backup   # "sauvegarde OK : tiai-….dump.age (…, chiffrée)"
+docker compose logs --tail 5 db-backup   # "backup OK: tiai-….dump.age (…, encrypted)"
 ```
 
 If encryption is requested but impossible — unreadable key, private key pasted
 by mistake (rejected: remove it, and consider it compromised), image without
 `age` —, the service **writes no dump**, neither unencrypted nor encrypted,
-purges nothing, stops on an `ECHEC : …` line that says why, and restarts in a
+purges nothing, stops on a `FAILED: …` line that says why, and restarts in a
 loop (`docker compose ps`: *Restarting*) until it is fixed. The unencrypted
 dumps from before the setting remain: the daily ones go when they expire
 (`BACKUP_KEEP_DAYS`), the manual ones must be deleted by hand, along with their
@@ -1394,7 +1394,7 @@ docker compose up -d --force-recreate caddy db-backup   # reread Caddyfile and b
 # 6. Check.
 docker compose ps                   # all services "healthy" within 2 min
 docker compose exec caddy grep max_size /etc/caddy/Caddyfile   # the release's one (v1.2.1: 2050MiB and 8MB)
-docker compose logs --tail 5 db-backup   # "sauvegarde OK : …" (", chiffrée" if configured), with no "ATTENTION" or "ECHEC"
+docker compose logs --tail 5 db-backup   # "backup OK: …" (", encrypted" if configured), with no "WARNING" or "FAILED"
 ls -ld .env backups                 # -rw------- and drwx------
 ```
 
@@ -1543,7 +1543,7 @@ trusted on domain computers.
 domain): since 2023 their private key must remain in a hardware module and can
 no longer be exported as PFX. Signing must then go through the authority's
 service or Azure Trusted Signing, which this script does not do: replace the
-workflow's "Signer" (sign) step with the vendor's action.
+workflow's "Sign the .exe files" and "Sign the .msi files" steps with the vendor's action.
 
 **Trying without publishing**: *Actions → Release → Run workflow* builds and
 signs the binaries as build artifacts, without creating a release. On a

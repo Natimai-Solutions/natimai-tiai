@@ -199,7 +199,7 @@ Caddy, API, worker, PostgreSQL —, where unit and component tests
 stop: login and session cookie, a reload that survives thanks to
 the session alone, logout that really closes the session, a command launched
 from a button and read back on the detail page, audit log, a setting read back after
-reload. CI runs them on every PR ("Console (bout en bout)" job).
+reload. CI runs them on every PR ("Console (end-to-end)" job).
 
 Locally, bring up the dev stack, then run the tests:
 

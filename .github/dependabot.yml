@@ -1,15 +1,15 @@
-# Mises à jour de dépendances automatisées.
+# Automated dependency updates.
 #
-# Le dépôt a trois écosystèmes verrouillés (uv.lock, package-lock.json, go.sum),
-# les actions de la CI et les images de conteneur (Dockerfile, compose) —
-# chacun a son bloc ci-dessous. Dependabot ouvre une
-# PR par groupe, que la CI valide comme n'importe quelle autre.
+# The repository has three locked ecosystems (uv.lock, package-lock.json, go.sum),
+# the CI actions and the container images (Dockerfile, compose) —
+# each has its block below. Dependabot opens one
+# PR per group, which CI validates like any other.
 #
-# Les mises à jour de sécurité (Dependabot alerts) ignorent `schedule` et
-# `open-pull-requests-limit` : elles sont ouvertes dès la publication de l'avis.
+# Security updates (Dependabot alerts) ignore `schedule` and
+# `open-pull-requests-limit`: they are opened as soon as the advisory is published.
 #
-# Rythme mensuel, deux PR ouvertes au plus par écosystème : moins de PR à
-# relire. Les correctifs de sécurité n'attendent pas ce rythme (ci-dessus).
+# Monthly cadence, at most two open PRs per ecosystem: fewer PRs to
+# review. Security fixes do not wait for this cadence (see above).
 version: 2
 
 updates:
@@ -24,13 +24,13 @@ updates:
     commit-message:
       prefix: "deps(backend)"
     groups:
-      # Les patchs/mineures passent en un lot : elles sont sans risque dans les
-      # bornes de pyproject.toml et la CI (ruff, mypy, pytest) les tranche.
+      # Patch/minor updates go in one batch: they are safe within the
+      # bounds of pyproject.toml and CI (ruff, mypy, pytest) settles them.
       #
-      # Les majeures ont leur propre groupe : une majeure difficile ne retient
-      # pas les patchs/mineures en otage, et toutes les majeures du mois
-      # partent en une PR. Une majeure qui bloque les autres s'ignore le temps de la
-      # traiter (`ignore` ou commentaire `@dependabot ignore`).
+      # Major updates have their own group: a difficult major does not hold
+      # the patch/minor updates hostage, and all of the month's majors
+      # go out in one PR. A major that blocks the others is ignored while it is
+      # dealt with (`ignore` or an `@dependabot ignore` comment).
       backend-mineures:
         patterns: ["*"]
         update-types: [minor, patch]
@@ -49,7 +49,7 @@ updates:
     commit-message:
       prefix: "deps(frontend)"
     groups:
-      # Majeures dans leur propre groupe — voir le commentaire du backend.
+      # Major updates in their own group — see the backend comment.
       frontend-mineures:
         patterns: ["*"]
         update-types: [minor, patch]
@@ -57,16 +57,16 @@ updates:
         patterns: ["*"]
         update-types: [major]
     ignore:
-      # @types/node suit la version de Node ciblée (`engines`, setup-node@22),
-      # pas la dernière publiée : une majeure ici décrit des API absentes du
-      # runtime réel.
+      # @types/node follows the targeted Node version (`engines`, setup-node@22),
+      # not the latest published: a major here describes APIs missing from the
+      # actual runtime.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
-      # TypeScript 7 est le portage natif en Go : son paquet n'expose plus
-      # `typescript/lib/tsc`, or vue-tsc type-checke les composants `.vue` en
-      # instrumentant précisément ce compilateur JS. `vue-tsc --noEmit` échoue
-      # en ERR_PACKAGE_PATH_NOT_EXPORTED, et aucun réglage n'y change rien.
-      # À rouvrir quand l'écosystème Vue aura un type-checker adossé à tsgo.
+      # TypeScript 7 is the native port in Go: its package no longer exposes
+      # `typescript/lib/tsc`, yet vue-tsc type-checks `.vue` components by
+      # instrumenting precisely that JS compiler. `vue-tsc --noEmit` fails
+      # with ERR_PACKAGE_PATH_NOT_EXPORTED, and no setting changes that.
+      # To be reopened when the Vue ecosystem has a type-checker built on tsgo.
       - dependency-name: "typescript"
         update-types: [version-update:semver-major]
 
@@ -84,12 +84,12 @@ updates:
       agent-modules:
         patterns: ["*"]
 
-  # ── Images de base des Dockerfile (backend, console, sauvegardes) ─────────
-  # python, node, nginx et postgres (image db-backup, construite sur place
-  # avec age) : les correctifs de sécurité de ces images arrivent par leurs
-  # étiquettes, que rien d'autre ne fait avancer (audit S31). Le job `images`
-  # de la CI construit les images backend et console de chaque PR ; l'e2e
-  # construit db-backup.
+  # ── Dockerfile base images (backend, console, backups) ───────────────────
+  # python, node, nginx and postgres (db-backup image, built locally
+  # with age): the security fixes of these images arrive through their
+  # tags, which nothing else moves forward (audit S31). The CI `images` job
+  # builds the backend and console images of every PR; the e2e job
+  # builds db-backup.
   - package-ecosystem: docker
     directories: [/backend, /frontend, /deploy/backup]
     schedule:
@@ -100,28 +100,28 @@ updates:
     commit-message:
       prefix: "deps(images)"
     groups:
-      # Majeures dans leur propre groupe — voir le commentaire du backend.
+      # Major updates in their own group — see the backend comment.
       images-mineures:
         patterns: ["*"]
         update-types: [minor, patch]
       images-majeures:
         patterns: ["*"]
         update-types: [major]
-    # Une montée de Python dans backend/Dockerfile ne passe pas seule : la CI
-    # exige que backend/.python-version nomme la même version (test
-    # test_python_version.py), pour que les tests tournent sous le Python
-    # livré. Mettre à jour les deux, et uv.lock si une dépendance compilée n'a
-    # pas encore de wheel pour la nouvelle version.
+    # A Python bump in backend/Dockerfile does not pass on its own: CI
+    # requires backend/.python-version to name the same version (test
+    # test_python_version.py), so that the tests run under the shipped
+    # Python. Update both, and uv.lock if a compiled dependency does not
+    # have a wheel for the new version yet.
     ignore:
-      # Même raison que pour la stack : db-backup doit garder la majeure de
-      # PostgreSQL du service db (pg_dump au niveau du serveur).
+      # Same reason as for the stack: db-backup must keep the PostgreSQL
+      # major version of the db service (pg_dump at the server's level).
       - dependency-name: "postgres"
         update-types: [version-update:semver-major]
 
-  # ── Images tierces de la stack (deploy/docker-compose.yml) ─────────────────
-  # postgres (db) et caddy ; db-backup est construite depuis deploy/backup
-  # (bloc docker ci-dessus). Les images tiai-* suivent TIAI_VERSION et ne sont
-  # pas concernées.
+  # ── Third-party images of the stack (deploy/docker-compose.yml) ───────────
+  # postgres (db) and caddy; db-backup is built from deploy/backup
+  # (docker block above). The tiai-* images follow TIAI_VERSION and are
+  # not affected.
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
@@ -139,10 +139,10 @@ updates:
         patterns: ["*"]
         update-types: [major]
     ignore:
-      # Une majeure de PostgreSQL change le format du répertoire de données :
-      # le nouveau serveur refuse de démarrer sur le volume existant sans
-      # pg_upgrade ou dump/restauration. C'est une opération de maintenance
-      # à planifier, pas une PR de dépendance.
+      # A PostgreSQL major changes the data directory format:
+      # the new server refuses to start on the existing volume without
+      # pg_upgrade or dump/restore. That is a maintenance operation
+      # to schedule, not a dependency PR.
       - dependency-name: "postgres"
         update-types: [version-update:semver-major]
 

@@ -224,7 +224,7 @@ def run_script(
     db_rows=None,
 ):
     """One cycle of backup.sh: returns once it exits or closes its first
-    cycle (``sauvegarde OK`` / ``ECHEC de la sauvegarde``). ``fail`` is how
+    cycle (``backup OK`` / ``FAILED: backup``). ``fail`` is how
     the fake pg_dump fails (``FAKE_PG_DUMP``); ``tmpdir`` the script's
     ``TMPDIR`` when it is not the test's folder; ``age_fails`` puts
     ``FAKE_AGE`` in place of age; ``attachments`` the attachments volume
@@ -286,7 +286,7 @@ def run_script(
         try:
             while proc.poll() is None:
                 text = out.read_text() + err.read_text()
-                if "sauvegarde OK" in text or "ECHEC de la sauvegarde" in text:
+                if "backup OK" in text or "FAILED: backup" in text:
                     break
                 assert time.monotonic() < deadline, text
                 time.sleep(0.05)
@@ -320,8 +320,8 @@ def _mode(path: Path) -> int:
 @pytest.mark.parametrize("shell", SHELLS)
 def test_a_clear_dump_without_recipient(shell, tmp_path, backups):
     run = run_script(shell, tmp_path, backups)
-    assert "sauvegarde OK : tiai-" in run.stdout, run.stderr
-    assert "chiffrée" not in run.stdout
+    assert "backup OK: tiai-" in run.stdout, run.stderr
+    assert "encrypted" not in run.stdout
     [dump] = run.new_dumps()
     assert dump.name.startswith("tiai-") and dump.name.endswith(".dump")
     assert dump.read_bytes() == DUMP
@@ -339,8 +339,8 @@ def test_an_encrypted_dump_decrypts_with_each_private_key(shell, tmp_path, backu
     key1, public1 = _keypair(tmp_path, "admin")
     key2, public2 = _keypair(tmp_path, "coffre")
     run = run_script(shell, tmp_path, backups, recipient=f" {public1}  {public2} ")
-    assert "sauvegarde OK : tiai-" in run.stdout, run.stderr
-    assert ", chiffrée)" in run.stdout
+    assert "backup OK: tiai-" in run.stdout, run.stderr
+    assert ", encrypted)" in run.stdout
     [dump] = run.new_dumps()  # no clear .dump, no .partial left
     assert dump.name.endswith(".dump.age"), dump.name
     assert _mode(dump) == 0o600
@@ -361,11 +361,11 @@ def test_an_encrypted_dump_decrypts_with_each_private_key(shell, tmp_path, backu
     "recipient, message",
     [
         # Checksum wrong: only age can tell.
-        ("age1" + "q" * 58, "refusé par age"),
-        ("age1bogus", "refusé par age"),
-        ("not-a-key", "n'est pas une clé publique age"),
-        ("age1abc*", "n'est pas une clé publique age"),
-        ("AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ", "clé PRIVÉE"),
+        ("age1" + "q" * 58, "refused by age"),
+        ("age1bogus", "refused by age"),
+        ("not-a-key", "is not an age public key"),
+        ("age1abc*", "is not an age public key"),
+        ("AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ", "PRIVATE key"),
     ],
 )
 def test_an_unusable_recipient_stops_before_any_dump(
@@ -374,7 +374,7 @@ def test_an_unusable_recipient_stops_before_any_dump(
     run = run_script(shell, tmp_path, backups, recipient=recipient)
     assert run.returncode == 1
     assert message in run.stderr, run.stderr
-    assert "aucun dump écrit" in run.stderr
+    assert "no dump written" in run.stderr
     assert not (tmp_path / "pg_dump-called").exists()
     _assert_nothing_touched(run)  # nothing written, nothing purged
     assert STALE_PARTIAL in run.files()
@@ -385,7 +385,7 @@ def test_a_recipient_without_age_stops_before_any_dump(shell, tmp_path, backups)
     public = "age1xnwcytrdwqau9aqc5rtru7t3j9g6qz9ws77t6ndhpujrz7eucgyqr58mwg"
     run = run_script(shell, tmp_path, backups, recipient=public, with_age=False)
     assert run.returncode == 1
-    assert "age est introuvable" in run.stderr, run.stderr
+    assert "age cannot be found" in run.stderr, run.stderr
     assert not (tmp_path / "pg_dump-called").exists()
     _assert_nothing_touched(run)
 
@@ -401,8 +401,8 @@ def test_a_failed_encrypted_dump_writes_and_purges_nothing(
 ):
     _, public = _keypair(tmp_path, "admin")
     run = run_script(shell, tmp_path, backups, recipient=public, fail=fail)
-    assert "ECHEC de la sauvegarde" in run.stderr, run.stderr
-    assert "sauvegarde OK" not in run.stdout
+    assert "FAILED: backup" in run.stderr, run.stderr
+    assert "backup OK" not in run.stdout
     assert (tmp_path / "pg_dump-called").exists()
     _assert_nothing_touched(run)  # neither .dump.age nor .partial; no purge
     assert not list(tmp_path.glob("tiai-backup.*"))  # no flag file left behind
@@ -417,15 +417,15 @@ def test_a_failed_encrypted_dump_is_seen_without_a_writable_tmp(
     """pg_dump's failure used to be noted in a file under /tmp, and success
     was the file's absence: where it could not be written — container in
     `read_only`, Docker's disk full, the very event that cuts the dump — a
-    truncated dump was encrypted, promoted, announced « sauvegarde OK », and
+    truncated dump was encrypted, promoted, announced "backup OK", and
     the old ones purged."""
     _, public = _keypair(tmp_path, "admin")
     nowhere = tmp_path / "no-such-folder"
     run = run_script(
         shell, tmp_path, backups, recipient=public, fail=fail, tmpdir=nowhere
     )
-    assert "ECHEC de la sauvegarde" in run.stderr, run.stderr
-    assert "sauvegarde OK" not in run.stdout
+    assert "FAILED: backup" in run.stderr, run.stderr
+    assert "backup OK" not in run.stdout
     _assert_nothing_touched(run)
 
 
@@ -435,8 +435,8 @@ def test_an_encryption_that_fails_writes_and_purges_nothing(shell, tmp_path, bac
     either. The two outcomes are read apart, and both must be good."""
     public = "age1xnwcytrdwqau9aqc5rtru7t3j9g6qz9ws77t6ndhpujrz7eucgyqr58mwg"
     run = run_script(shell, tmp_path, backups, recipient=public, age_fails=True)
-    assert "ECHEC de la sauvegarde" in run.stderr, run.stderr
-    assert "sauvegarde OK" not in run.stdout
+    assert "FAILED: backup" in run.stderr, run.stderr
+    assert "backup OK" not in run.stdout
     assert (tmp_path / "pg_dump-called").exists()
     _assert_nothing_touched(run)
 
@@ -448,7 +448,7 @@ def test_an_encrypted_dump_needs_no_writable_tmp(shell, tmp_path, backups):
     key, public = _keypair(tmp_path, "admin")
     nowhere = tmp_path / "no-such-folder"
     run = run_script(shell, tmp_path, backups, recipient=public, tmpdir=nowhere)
-    assert "sauvegarde OK : tiai-" in run.stdout, run.stderr
+    assert "backup OK: tiai-" in run.stdout, run.stderr
     [dump] = run.new_dumps()
     clear = subprocess.run(
         ["age", "-d", "-i", str(key), str(dump)], check=True, capture_output=True
@@ -461,7 +461,7 @@ def test_an_encrypted_dump_needs_no_writable_tmp(shell, tmp_path, backups):
 @pytest.mark.parametrize("fail", FAILURES)
 def test_a_failed_clear_dump_writes_and_purges_nothing(shell, fail, tmp_path, backups):
     run = run_script(shell, tmp_path, backups, fail=fail)
-    assert "ECHEC de la sauvegarde" in run.stderr, run.stderr
+    assert "FAILED: backup" in run.stderr, run.stderr
     _assert_nothing_touched(run)
 
 
@@ -502,8 +502,8 @@ def _old(path: Path, days: float = 30) -> None:
 @pytest.mark.parametrize("shell", SHELLS)
 def test_attachments_are_copied_after_a_good_dump(shell, tmp_path, backups, volume):
     run = run_script(shell, tmp_path, backups, attachments=volume)
-    assert "sauvegarde OK" in run.stdout, run.stderr
-    assert "pièces jointes : 2 copiée(s), 0 déjà présente(s)" in run.stdout
+    assert "backup OK" in run.stdout, run.stderr
+    assert "attachments: 2 copied, 0 already present" in run.stdout
     assert run.copies() == {SHA_PHOTO: PHOTO, SHA_SCAN: SCAN}
     copy = backups / "attachments"
     assert _mode(copy) == 0o700
@@ -523,7 +523,7 @@ def test_a_file_already_copied_is_touched_not_copied_again(
         p.chmod(0o644)
         _old(p, days=20)
     run = run_script(shell, tmp_path, backups, attachments=volume)
-    assert "pièces jointes : 0 copiée(s), 2 déjà présente(s)" in run.stdout, run.stderr
+    assert "attachments: 0 copied, 2 already present" in run.stdout, run.stderr
     # Under either form: neither copied again nor turned into the other.
     assert run.copies() == {
         SHA_PHOTO: b"copied before",
@@ -547,7 +547,7 @@ def test_a_copy_the_volume_lost_goes_after_the_retention(
     (copy / SHA_PHOTO).write_bytes(PHOTO)
     _old(copy / SHA_PHOTO, days=30)  # still in the volume: touched, kept
     run = run_script(shell, tmp_path, backups, attachments=volume)
-    assert "sauvegarde OK" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout, run.stderr
     assert sorted(run.copies()) == sorted([SHA_PHOTO, SHA_SCAN, f"{SHA_GONE[:-1]}d"])
 
 
@@ -582,14 +582,14 @@ def test_an_empty_volume_the_database_still_needs_purges_no_copy(
     shell, rows, tmp_path, backups
 ):
     """The volume lost its files while the database still references them
-    (``2``: a lost volume, a database restored before « Remettre les pièces
-    jointes »), or the database cannot say (``fail``: no table yet, ``None``:
+    (``2``: a lost volume, a database restored before "Putting the
+    attachments back"), or the database cannot say (``fail``: no table yet, ``None``:
     no psql): the copy is all that is left of the files, nothing goes."""
     empty = _empty_volume_and_old_copies(tmp_path, backups)
     run = run_script(shell, tmp_path, backups, attachments=empty, db_rows=rows)
-    assert "sauvegarde OK" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout, run.stderr
     said = (
-        "volume vide, 2 référencée(s)" if rows == "2" else "volume vide et base muette"
+        "empty volume, 2 referenced" if rows == "2" else "empty volume and database silent"
     )
     assert said in run.stdout, run.stdout
     assert run.copies() == OLD_COPIES
@@ -603,8 +603,8 @@ def test_an_empty_volume_nothing_references_purges_as_usual(shell, tmp_path, bac
     retention like any other, instead of staying for ever."""
     empty = _empty_volume_and_old_copies(tmp_path, backups)
     run = run_script(shell, tmp_path, backups, attachments=empty, db_rows="0")
-    assert "sauvegarde OK" in run.stdout, run.stderr
-    assert "pièces jointes : 0 copiée(s), 0 déjà présente(s)" in run.stdout
+    assert "backup OK" in run.stdout, run.stderr
+    assert "attachments: 0 copied, 0 already present" in run.stdout
     assert run.copies() == {SHA_GONE: b"recent"}
     asked = (tmp_path / "psql-called").read_text().split("\n")
     assert asked[:4] == ["-h", "db", "-U", "tiai"]
@@ -623,7 +623,7 @@ def test_a_volume_with_files_does_not_ask_the_database(
     shell, tmp_path, backups, volume
 ):
     run = run_script(shell, tmp_path, backups, attachments=volume, db_rows="fail")
-    assert "sauvegarde OK" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout, run.stderr
     assert not (tmp_path / "psql-called").exists()
 
 
@@ -637,7 +637,7 @@ def test_nothing_is_copied_nor_purged_when_the_dump_fails(
     (copy / SHA_GONE).write_bytes(b"old")
     _old(copy / SHA_GONE)
     run = run_script(shell, tmp_path, backups, attachments=volume, fail=fail)
-    assert "ECHEC de la sauvegarde" in run.stderr, run.stderr
+    assert "FAILED: backup" in run.stderr, run.stderr
     assert run.copies() == {SHA_GONE: b"old"}
 
 
@@ -653,9 +653,9 @@ def test_a_failed_copy_is_said_and_purges_nothing(shell, tmp_path, backups, volu
     for sha in (SHA_PHOTO, SHA_SCAN):
         (copy / f"{sha}.tmp").symlink_to(tmp_path / "nowhere" / "copy")
     run = run_script(shell, tmp_path, backups, attachments=volume)
-    assert "ECHEC de la copie des pièces jointes" in run.stderr, run.stderr
+    assert "FAILED: attachment copy" in run.stderr, run.stderr
     # The dump itself stands, and closes the cycle.
-    assert "sauvegarde OK" in run.stdout
+    assert "backup OK" in run.stdout
     [dump] = run.new_dumps()
     assert dump.read_bytes() == DUMP
     assert run.copies() == {SHA_GONE: b"old"}  # no .tmp left, nothing purged
@@ -664,8 +664,8 @@ def test_a_failed_copy_is_said_and_purges_nothing(shell, tmp_path, backups, volu
 @pytest.mark.parametrize("shell", SHELLS)
 def test_without_the_volume_the_dump_alone(shell, tmp_path, backups):
     run = run_script(shell, tmp_path, backups)
-    assert "non copiées" in run.stdout, run.stderr
-    assert "sauvegarde OK" in run.stdout
+    assert "not copied" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout
     assert run.returncode != 1
     assert not (backups / "attachments").exists()
     _assert_cycle_kept_and_purged(run)
@@ -676,7 +676,7 @@ def test_without_the_volume_the_dump_alone(shell, tmp_path, backups):
 def test_attachments_are_encrypted_with_the_dumps(shell, tmp_path, backups, volume):
     key, public = _keypair(tmp_path, "admin")
     run = run_script(shell, tmp_path, backups, recipient=public, attachments=volume)
-    assert "sauvegarde OK" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout, run.stderr
     copies = run.copies()
     assert sorted(copies) == [f"{SHA_PHOTO}.age", f"{SHA_SCAN}.age"]
     for name, clear in ((SHA_PHOTO, PHOTO), (SHA_SCAN, SCAN)):
@@ -699,7 +699,7 @@ def test_turning_encryption_on_replaces_the_clear_copies(
     copy.mkdir()
     (copy / SHA_PHOTO).write_bytes(PHOTO)
     run = run_script(shell, tmp_path, backups, recipient=public, attachments=volume)
-    assert "sauvegarde OK" in run.stdout, run.stderr
+    assert "backup OK" in run.stdout, run.stderr
     assert sorted(run.copies()) == [f"{SHA_PHOTO}.age", f"{SHA_SCAN}.age"]
     out = subprocess.run(
         ["age", "-d", "-i", str(key), str(copy / f"{SHA_PHOTO}.age")],

@@ -1082,7 +1082,7 @@ serveur »), qui échouerait de la même façon : l'image embarque le `pg_dump` 
 Vérifier que ça tourne :
 
 ```bash
-docker compose logs db-backup     # « sauvegarde OK : tiai-20260825-... »
+docker compose logs db-backup     # « backup OK: tiai-20260825-... »
 sudo ls -lh backups/              # dumps en -rw------- (root), dossier en drwx------
 ```
 
@@ -1122,15 +1122,15 @@ incrémentale — un fichier déjà copié, en clair ou en `.age`, est seulement
 est alors remplacée, puis supprimée). Le dossier est en `700`, chaque fichier
 en `600`. Une copie que le volume ne contient plus n'est plus touchée et part
 après `BACKUP_KEEP_DAYS` jours : un dump de 14 jours retrouve ses photos. Une
-copie qui échoue est dite au journal (« ECHEC de la copie des pièces
-jointes ») et rien n'est purgé ; sans le volume (compose d'avant cette
+copie qui échoue est dite au journal (« FAILED: attachment
+copy ») et rien n'est purgé ; sans le volume (compose d'avant cette
 version), une ligne le dit et le dump continue seul. **Volume vide** : la
 base dit ce qu'il en est (`psql`, le nombre de lignes de
 `intervention_attachments`). Elle référence encore des pièces jointes (volume
 perdu, base restaurée avant « Remettre les pièces jointes ») ou ne peut pas
 répondre (table pas encore créée, base injoignable) : rien n'est purgé, et le
-journal le dit (« volume vide, N référencée(s) en base », « volume vide et
-base muette »). Elle n'en référence aucune (la dernière a été supprimée) : la
+journal le dit (« empty volume, N referenced in the database », « empty volume and
+database silent »). Elle n'en référence aucune (la dernière a été supprimée) : la
 purge a lieu comme d'habitude, et les copies des photos supprimées — des
 données personnelles, EXIF compris — partent après `BACKUP_KEEP_DAYS` jours.
 
@@ -1178,13 +1178,13 @@ puis `docker compose up -d db-backup` (la variable change : Compose recrée le
 service, qui fait aussitôt un dump). Le journal le dit :
 
 ```bash
-docker compose logs --tail 5 db-backup   # « sauvegarde OK : tiai-….dump.age (…, chiffrée) »
+docker compose logs --tail 5 db-backup   # « backup OK: tiai-….dump.age (…, encrypted) »
 ```
 
 Si le chiffrement est demandé mais impossible — clé illisible, clé privée
 collée par erreur (refusée : la retirer, et la tenir pour compromise), image
 sans `age` —, le service **n'écrit aucun dump**, ni en clair ni chiffré, ne
-purge rien, s'arrête sur une ligne `ECHEC : …` qui dit pourquoi, et redémarre
+purge rien, s'arrête sur une ligne `FAILED: …` qui dit pourquoi, et redémarre
 en boucle (`docker compose ps` : *Restarting*) jusqu'à correction. Les dumps
 en clair d'avant le réglage restent : les quotidiens partent à leur échéance
 (`BACKUP_KEEP_DAYS`), les manuels sont à effacer à la main, ainsi que leurs
@@ -1398,7 +1398,7 @@ docker compose up -d --force-recreate caddy db-backup   # relisent Caddyfile et 
 # 6. Vérifier.
 docker compose ps                   # tous les services « healthy » en 2 min
 docker compose exec caddy grep max_size /etc/caddy/Caddyfile   # celui de la release (v1.2.1 : 2050MiB et 8MB)
-docker compose logs --tail 5 db-backup   # « sauvegarde OK : … » (« , chiffrée » si configuré), sans « ATTENTION » ni « ECHEC »
+docker compose logs --tail 5 db-backup   # « backup OK: … » (« , encrypted » si configuré), sans « WARNING » ni « FAILED »
 ls -ld .env backups                 # -rw------- et drwx------
 ```
 
@@ -1548,7 +1548,7 @@ déjà approuvée sur les postes du domaine.
 **Certificat public** (OV/EV d'une autorité commerciale, utile hors domaine) :
 depuis 2023 leur clé privée doit rester dans un module matériel et ne s'exporte
 plus en PFX. Il faut alors signer par le service de l'autorité ou par Azure
-Trusted Signing, ce que ce script ne fait pas : remplacer l'étape « Signer » du
+Trusted Signing, ce que ce script ne fait pas : remplacer les étapes « Sign the .exe files » et « Sign the .msi files » du
 workflow par l'action de l'éditeur.
 
 **Essayer sans publier** : *Actions → Release → Run workflow* construit et signe
