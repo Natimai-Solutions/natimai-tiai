@@ -1,7 +1,10 @@
 <template>
   <!-- The directory as a reader read it, beside the agent's word
        (plan-lecture-annuaire.md). Only where the server reads it. -->
-  <div v-if="machine.directory_mode === 'relay'" class="col-12 col-md-6">
+  <div
+    v-if="machine.directory_mode === 'relay' || machine.directory_mode === 'ldap'"
+    class="col-12 col-md-6"
+  >
     <q-card flat bordered class="full-height" data-test="directory-card">
       <q-card-section class="row items-center no-wrap">
         <div class="col">
@@ -34,7 +37,9 @@
         <q-icon name="menu_book" class="q-mr-xs" />
         {{ t('directory.card.reader', { date: formatDateTime(machine.directory_reader_since) }) }}
       </q-card-section>
-      <q-card-actions v-if="canWrite" align="right">
+      <!-- Readers are designated in mode relay only: in mode ldap the server
+           reads for everyone. -->
+      <q-card-actions v-if="canWrite && machine.directory_mode === 'relay'" align="right">
         <q-btn
           v-if="machine.directory_reader"
           flat

@@ -113,6 +113,8 @@ class ErrorCode(enum.StrEnum):
     DIRECTORY_DOMAIN_NOT_FOUND = "directory.domain_not_found"
     DIRECTORY_NOTHING_PENDING = "directory.nothing_pending"
     DIRECTORY_PENDING_CHANGED = "directory.pending_changed"
+    DIRECTORY_NOT_RELAY = "directory.not_relay"
+    DIRECTORY_NOT_LDAP = "directory.not_ldap"
     REPORT_NO_OPEN_CHECK = "report.no_open_check"
     LICENSE_NOT_FOUND = "license.not_found"
     # Second factor (C7). One code for every refusal of the login step.

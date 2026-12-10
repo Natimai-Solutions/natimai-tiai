@@ -15,9 +15,10 @@ function row(overrides: Partial<Machine> = {}): Machine {
   return { ...machineDetail(), ...overrides };
 }
 
-function mountTable(rows: Machine[]) {
+function mountTable(rows: Machine[], extra: Record<string, unknown> = {}) {
   return mount(MachinesTable, {
     props: {
+      ...extra,
       rows,
       columns: visibleMachineColumns([...MACHINE_COLUMN_KEYS], 7),
       loading: false,
@@ -33,6 +34,20 @@ const iconNames = (wrapper: ReturnType<typeof mountTable>) =>
   wrapper.findAllComponents(QIcon).map((i) => i.props('name') as string);
 
 describe('MachinesTable', () => {
+  it('offers to revoke a stale poste only under the « périmé » filter', async () => {
+    const rows = [
+      row({ id: 'a', hostname: 'PC-01', directory_status: 'stale' }),
+      row({ id: 'b', hostname: 'PC-02', directory_status: 'stale', token_revoked: true }),
+      row({ id: 'c', hostname: 'PC-03', directory_status: 'verified' }),
+    ];
+    expect(mountTable(rows).find('[data-test="revoke-stale"]').exists()).toBe(false);
+    const w = mountTable(rows, { revokeStale: true });
+    const buttons = w.findAll('[data-test="revoke-stale"]');
+    expect(buttons).toHaveLength(1);
+    await buttons[0]!.trigger('click');
+    expect(w.emitted('revoke')![0]![0]).toMatchObject({ id: 'a' });
+  });
+
   it('renders one line per poste, a dash where a figure is missing', () => {
     const wrapper = mountTable([
       row({ id: 'a', hostname: 'PC-01', room_name: 'B12' }),

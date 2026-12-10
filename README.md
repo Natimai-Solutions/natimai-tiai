@@ -153,10 +153,12 @@ gère naturellement les postes éteints.
   s'ouvre par F2 »), en tête de l'onglet « Interventions » de chacun de ses
   postes, écrite par les techniciens qui voient tout le parc, son texte
   remplacé gardé au journal d'audit.
-- **Annuaire vérifié** — en option, des postes désignés lisent les objets
-  ordinateurs de leur domaine avec leur compte machine ; les salles suivent
-  cette lecture et non plus la déclaration des agents, et un poste qui déclare
-  autre chose que l'annuaire est signalé.
+- **Annuaire vérifié** — en option, le serveur lit lui-même l'annuaire en LDAP
+  (compte de service en lecture seule), ou des postes désignés lisent les
+  objets ordinateurs de leur domaine avec leur compte machine ; les salles
+  suivent cette lecture et non plus la déclaration des agents, un poste qui
+  déclare autre chose que l'annuaire est signalé, et les relais Wake-on-LAN
+  que le serveur situe sur le site de la cible passent en premier.
 - **Vue du parc** — antivirus réellement actif sur chaque poste, y compris un
   produit tiers, adresse IP et session utilisateur ouverte : de quoi savoir qui
   est protégé, où joindre un poste et lequel est libre pour une intervention.
@@ -258,7 +260,7 @@ l'exécution est figée dans le binaire de l'agent.
 | Planifications (fenêtres, réveil et extinction, déploiement par étapes) | 🟢 Livré |
 | Signalement par l'utilisateur (QR sans compte, file de tri), priorités des vérifications | 🟢 Livré |
 | Conformité des postes, mises à jour tierces (winget) | 🟢 Livré |
-| Lecture de l'annuaire par des postes désignés (salles vérifiées) | 🟢 Livré — mode `ldap` prévu |
+| Lecture de l'annuaire, par le serveur (LDAP) ou par des postes désignés (salles et relais vérifiés) | 🟢 Livré — à valider sur un domaine réel |
 | Licences logicielles (décompte, dépassement, échéances) | 🟢 Livré |
 | Second facteur, connexion par l'annuaire (OpenID Connect) | 🟢 Livré |
 | Webhooks (JSON signé, Teams, Mattermost), jetons d'API personnels | 🟢 Livré |

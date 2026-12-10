@@ -218,6 +218,11 @@ class Command(SQLModel, table=True):
         default=None,
         sa_column=Column(ForeignKey("machines.id", ondelete="SET NULL"), nullable=True),
     )
+    # A relayed ``wake_on_lan`` alone: whether the relay that took it was one
+    # the server placed on the target's site (plan-lecture-annuaire.md §4.2).
+    # False: a relay it could not vouch for, which the verdict says. NULL:
+    # nothing could be checked (no directory reading, no reader seen).
+    relay_verified: bool | None = None
     # A ``wake_on_lan`` alone: the relays that claimed it and never answered,
     # whose claim was released (``wol.relay.release_stale_claims``). They are
     # not handed it again — a relay that drops wakes would otherwise take the

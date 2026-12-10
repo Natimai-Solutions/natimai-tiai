@@ -122,6 +122,18 @@ describe('the verdicts, from their codes', () => {
       /^Relayed by PC-12 — Magic packet sent to AA:BB:CC:DD:EE:FF from this computer — 3 copies/,
     );
   });
+
+  it('says when the relay is one the server could not place on the site', () => {
+    const params = { mac: 'AA:BB:CC:DD:EE:FF', copies: 3, targets: 'x', relay: 'PC-12' };
+    const unverified = { ...params, relay_unverified: true };
+    expect(commandMessage('wol.relay.sent', unverified)).toMatch(
+      /^Relayé par PC-12 \(poste non vérifié\) — Paquet magique/,
+    );
+    setLocale('en');
+    expect(commandMessage('wol.relay.sent', unverified)).toMatch(
+      /^Relayed by PC-12 \(unverified computer\) — Magic packet/,
+    );
+  });
 });
 
 function row(overrides: Partial<Command>): Command {

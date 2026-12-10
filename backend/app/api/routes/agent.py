@@ -848,11 +848,19 @@ async def heartbeat(
     payload: HeartbeatRequest,
     machine: CurrentMachine,
     session: SessionDep,
+    request: Request,
 ) -> HeartbeatResponse:
     """Upsert Defender state, then return this machine's pending commands."""
     ratelimit.check_account(
         ratelimit.heartbeat_limiter, str(machine.id), "agent.heartbeat"
     )
+    # Where the server saw it come from — its own observation, beside the
+    # address the agent declares: what the verified wake relays compare
+    # (plan-lecture-annuaire.md §4.2).
+    seen_from = client_ip(request)
+    if seen_from != "unknown":
+        machine.last_client_ip = seen_from[:45]
+        machine.last_client_ip_at = utcnow()
     if payload.hostname is not None:
         machine.hostname = payload.hostname
     if payload.domain is not None:
@@ -1085,7 +1093,7 @@ async def heartbeat(
         if c.type == CommandType.DIRECTORY_READ:
             return (
                 None
-                if directory_crud.enabled() and directory_crud.reader_ok(machine)
+                if directory_crud.relay_mode() and directory_crud.reader_ok(machine)
                 else command_texts.directory_not_reader()
             )
         if c.type not in PACKAGE_COMMAND_TYPES:
@@ -1247,13 +1255,22 @@ async def command_result(
         # verdict that does not say which poste emitted would read as if the
         # sleeping machine had written it.
         who = wol_relay.relay_label(machine)
+        # A relay the server could not place on the target's site says so
+        # (plan-lecture-annuaire.md §4.2).
+        unverified = cmd.relay_verified is False
         if cmd.result_output:
-            cmd.result_output = command_texts.relayed(who, cmd.result_output)
+            cmd.result_output = command_texts.relayed(
+                who, cmd.result_output, unverified=unverified
+            )
         if cmd.error:
-            cmd.error = command_texts.relayed(who, cmd.error)
+            cmd.error = command_texts.relayed(who, cmd.error, unverified=unverified)
         if cmd.result_code is not None:
             # The console signs the worded verdict the same way.
-            cmd.result_params = {**(cmd.result_params or {}), "relay": who}
+            cmd.result_params = {
+                **(cmd.result_params or {}),
+                "relay": who,
+                **({"relay_unverified": True} if unverified else {}),
+            }
     cmd.finished_at = utcnow()
     cmd.agent_verdict_at = cmd.finished_at
     held_files = bool(cmd.package_files)

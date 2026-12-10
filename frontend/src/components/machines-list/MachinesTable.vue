@@ -94,6 +94,26 @@
           >
             <q-tooltip>{{ t('machines.table.needsVerification') }}</q-tooltip>
           </q-icon>
+          <!-- Filter « Annuaire : périmé »: the object is disabled or gone
+               from the directory; revoking is a human decision, one click
+               away (plan-lecture-annuaire.md §4.3). -->
+          <q-btn
+            v-if="revokeStale && props.row.directory_status === 'stale' && !props.row.token_revoked"
+            flat
+            dense
+            round
+            size="sm"
+            color="negative"
+            icon="key_off"
+            class="q-ml-xs"
+            :aria-label="t('directory.revoke.action')"
+            data-test="revoke-stale"
+            @click.stop="emit('revoke', props.row)"
+          >
+            <q-tooltip max-width="320px">
+              {{ t('directory.revoke.action') }} — {{ t('directory.revoke.hint') }}
+            </q-tooltip>
+          </q-btn>
         </div>
       </q-td>
     </template>
@@ -340,8 +360,10 @@ withDefaults(
     selectable?: boolean;
     /** The parc's « disque presque plein » threshold, for the bars' colour. */
     lowDiskPercent?: number | undefined;
+    /** Offer « Révoquer le jeton » on the rows the directory says are stale. */
+    revokeStale?: boolean;
   }>(),
-  { selectable: true, lowDiskPercent: undefined, detailRoute: undefined },
+  { selectable: true, lowDiskPercent: undefined, detailRoute: undefined, revokeStale: false },
 );
 
 const selected = defineModel<Machine[]>('selected', { required: true });
@@ -349,6 +371,7 @@ const pagination = defineModel<MachineListPagination>('pagination', { required: 
 
 const emit = defineEmits<{
   request: [evt: Parameters<NonNullable<QTableProps['onRequest']>>[0]];
+  revoke: [row: Machine];
 }>();
 </script>
 

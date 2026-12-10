@@ -1027,7 +1027,13 @@ export function commandMessage(
   if (detail !== null) named.detail = detail;
   const sentence = word(`commands.results.${code}`, named, plural);
   const relay = typeof p.relay === 'string' ? p.relay : '';
-  return relay ? word('commands.relayed', { relay, text: sentence }) : sentence;
+  if (!relay) return sentence;
+  // A relay the server could not place on the target's site
+  // (plan-lecture-annuaire.md §4.2) is named as such.
+  return word(p.relay_unverified === true ? 'commands.relayedUnverified' : 'commands.relayed', {
+    relay,
+    text: sentence,
+  });
 }
 
 function escapeRegExp(value: string): string {

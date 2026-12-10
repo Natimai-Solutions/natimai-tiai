@@ -1,8 +1,9 @@
 # Lecture de l'annuaire par le serveur — plan de travail
 
-> **Statut : mode `relay` livré avec C5** (L1 pour le modèle, L2, L3 ; le
-> 2026-11-21, §10). Restent le mode `ldap` (client LDAP du serveur) et L4
-> (relais Wake-on-LAN vérifiés), côté serveur seulement. Rédigé le 2026-11-16,
+> **Statut : livré.** Mode `relay` avec C5 le 2026-11-21 (L1 pour le modèle,
+> L2, L3 ; §10), mode `ldap`, relais Wake-on-LAN vérifiés (L4) et révocation
+> depuis le filtre « périmé » le 2026-12-10 (§12). Reste la recette sur un
+> domaine réel (L5), pour les deux modes. Rédigé le 2026-11-16,
 > décisions du 2026-11-18 au §9. Répond aux constats S19 et S20 de l'audit 2026-11, acceptés en limite
 > au §6.4 de `internal-docs/tiai/audits/plan-audit-2026-11.md` (« Emplacement et annuaire déclaratifs »).
 >
@@ -412,3 +413,73 @@ du §3.2 se contournaient. Corrigé, avec un test par point
 Limites qui restent, inchangées : un lecteur compromis ment pour son
 domaine ; un poste forgé qui prend le nom d'un poste réel pas encore enrôlé
 est rangé à sa place.
+
+## 12. Livré le 2026-12-10 (mode `ldap`, L4, révocation)
+
+Serveur seul : aucune version d'agent nouvelle.
+
+- **Mode `ldap`** (`features/directory/ldap.py`, `sync.py`). `ldap3`, appelé
+  par le worker dans un thread (tâche `sync_directory`, qui ne fait que
+  vérifier l'échéance chaque minute). Connexion au premier contrôleur de
+  `LDAP_URL` qui répond ; un refus d'identifiants ou de certificat n'est pas
+  retenté sur le suivant. LDAPS, ou StartTLS sur `ldap://` (le clair seulement
+  avec `LDAP_ALLOW_PLAINTEXT`), certificat vérifié (`LDAP_CA_FILE` ou AC du
+  système). Démarrage refusé sur une configuration incomplète, une URL d'un
+  autre schéma ou un `LDAP_CA_FILE` absent.
+- **Ce qui est lu** : contextes de nommage par le root DSE (à défaut, déduits
+  des `DC=` de `LDAP_BASE_DN`), SID du domaine (`objectSid`), noms DNS et
+  NetBIOS (`crossRef` de `CN=Partitions`), sous-réseaux et sites
+  (`CN=Subnets,CN=Sites`), puis les objets `computer` sous `LDAP_BASE_DN`
+  par recherche paginée (500 par page, 100 000 au plus). Le DN est celui de
+  l'entrée ; `objectGUID` est décodé en petit-boutiste comme Windows l'écrit.
+- **Écart au §3.1 : pas de lecture incrémentale** sur `uSNChanged`. Une
+  lecture complète par intervalle coûte quelques secondes (§3.1, « Volume »)
+  et c'est elle qui voit un objet supprimé, qu'une lecture incrémentale ne
+  voit pas sans lire les objets supprimés. À rouvrir si un parc le demande.
+- **Même modèle que le mode `relay`** : les enregistrements ont la source
+  `ldap` ; `ingest_ldap` partage avec `ingest` la création verrouillée du
+  domaine et le stockage (`_domain_row`, `_store`), puis `reconcile` — statuts,
+  salles, seuil de confirmation, désaccords (sans objet ici : une seule
+  source). Seuls sont gardés les objets des noms enrôlés dans le domaine.
+  En mode `ldap`, désigner un lecteur est refusé (`directory.not_relay`) et
+  une commande `directory_read` restée en file est refusée à la remise.
+- **État et erreurs** : la dernière tentative, la dernière réussite, le
+  nombre d'objets lus et le code d'erreur sont gardés dans `app_settings`
+  (`directory.ldap_state`). Une erreur est réduite à un code (`unreachable`,
+  `certificate`, `credentials`, `base_not_found`, `domain_unreadable`,
+  `error`, ou le refus de la lecture) avant d'être journalisée ou renvoyée :
+  ni le mot de passe ni le texte du serveur ne sortent. Une tentative échouée
+  est retentée au bout de 5 minutes, pas à chaque minute.
+- **« Tester la connexion »** : `POST /directory/test` (`settings:write`,
+  compte sans limite de lieu) : contrôleur, bind, racine, identité du domaine.
+  Ne lit ni ne range rien.
+- **L4 — Relais vérifiés** (`wol/relay.py`, migration `0064`). Le heartbeat
+  garde `machines.last_client_ip` et sa date. Règles pures (`target_site`,
+  `relay_on_site`, `verification`) sur une `SiteEvidence` lue une fois par
+  heartbeat qui a des réveils candidats : sous-réseaux des domaines (mode
+  `ldap`), adresses des lecteurs vus dans `DIRECTORY_SITE_WINDOW_MINUTES`
+  (mode `relay`). Un relais non vérifié, là où la cible peut être située,
+  attend `WOL_RELAY_UNVERIFIED_GRACE_SECONDS` (**ajouté au plan** : le §4.2
+  disait « un délai » sans le chiffrer) ou est écarté avec
+  `WOL_RELAY_VERIFIED_ONLY`. `commands.relay_verified` garde le verdict ; le
+  compte rendu d'un relais non vérifié le dit (texte et paramètre
+  `relay_unverified` pour la console). Un poste « périmé » ne relaie plus
+  (§4.3), dans le comptage des pairs comme dans la prise.
+- **Révocation depuis le filtre « périmé »** : un bouton par ligne de la liste
+  filtrée, avec confirmation, sur la route de révocation existante. Pas de
+  révocation en masse : chaque poste reste une décision.
+- **Console** : Paramètres → Annuaire montre en mode `ldap` les contrôleurs,
+  le compte (sans mot de passe), la racine, l'AC, la dernière lecture et
+  l'erreur, le bouton « Tester la connexion », un lien vers les postes
+  périmés, et sur quoi reposent les relais. La fiche montre la comparaison
+  agent / annuaire dans les deux modes.
+- **Tests** : `tests/test_directory_ldap.py` (configuration refusée, StartTLS,
+  lecture contre le serveur factice de `ldap3` en schéma AD, codes d'erreur,
+  parcours complet par le worker), `tests/test_wol_relay_verified.py` (règles,
+  et deux parcours de bout en bout en mode `ldap`).
+- **Non fait** : recette sur un domaine réel (L5), en particulier les droits
+  par défaut d'un compte ordinaire sur la partition de configuration et le
+  décodage des attributs par un vrai contrôleur ; le nombre de pairs annoncé
+  au moment de mettre un réveil en file ne distingue pas les relais vérifiés
+  (avec `WOL_RELAY_VERIFIED_ONLY`, un réveil peut être accepté puis expirer
+  faute de relais vérifié en ligne).

@@ -17,6 +17,7 @@ dependencies = [
     "openpyxl>=3.1,<4.0",
     "tzdata>=2024.1",
     "cryptography>=44,<51",
+    "ldap3>=2.9,<3.0",
 ]
 
 [dependency-groups]
@@ -27,6 +28,7 @@ dev = [
     "ruff>=0.5,<1.0",
     "mypy>=2.0,<3.0",
     "types-openpyxl>=3.1",
+    "types-ldap3>=2.9.13.20261122",
 ]
 
 [tool.uv]

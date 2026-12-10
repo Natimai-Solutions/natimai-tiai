@@ -44,8 +44,30 @@ export interface DirectoryDomain {
   readers: DirectoryReader[];
 }
 
+/** Mode ldap: where the server reads, and how its last attempt went. */
+export interface LdapState {
+  urls: string[];
+  bind_dn: string;
+  base_dn: string;
+  ca_file: boolean;
+  plaintext_allowed: boolean;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  objects_read: number | null;
+  error: string | null;
+}
+
+export interface LdapTest {
+  ok: boolean;
+  code: string | null;
+  domain: string | null;
+  netbios_name: string | null;
+}
+
+export type DirectoryMode = 'off' | 'relay' | 'ldap';
+
 export interface DirectoryState {
-  mode: 'off' | 'relay';
+  mode: DirectoryMode;
   sync_minutes: number;
   stale_hours: number;
   confirm_moves: number;
@@ -56,6 +78,10 @@ export interface DirectoryState {
   status_counts: Record<string, number>;
   /** The account is confined to some places: the parc's state is not shown. */
   restricted?: boolean;
+  ldap?: LdapState | null;
+  /** The wake relays: on, and whether unverified relays are left out. */
+  wol_relay?: boolean;
+  wol_relay_verified_only?: boolean;
 }
 
 /** The pending moves as they were shown: confirmed or discarded only while
@@ -64,6 +90,12 @@ export type PendingRef = Pick<DirectoryDomain, 'pending_since' | 'pending_count'
 
 export async function getDirectoryState(): Promise<DirectoryState> {
   const { data } = await api.get<DirectoryState>('/directory');
+  return data;
+}
+
+/** « Tester la connexion » (mode ldap): reach a DC, bind, find the base. */
+export async function testLdap(): Promise<LdapTest> {
+  const { data } = await api.post<LdapTest>('/directory/test');
   return data;
 }
 

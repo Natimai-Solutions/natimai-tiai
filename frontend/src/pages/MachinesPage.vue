@@ -57,7 +57,9 @@
       :detail-route="detailRoute"
       :selectable="selectable"
       :low-disk-percent="lowDiskPercent"
+      :revoke-stale="revokeStale"
       @request="onRequest"
+      @revoke="confirmRevoke"
     />
 
     <CheckRequestDialog
@@ -116,7 +118,16 @@ import { useFleetThresholds } from 'src/composables/useFleetThresholds';
 import { useMachineFleetOptions } from 'src/composables/useMachineFleetOptions';
 import { resetMachineNavigation } from 'src/composables/useMachineNavigation';
 import { commandActionGroups } from 'src/services/commands';
-import { listMachines, type ListMachinesParams, type Machine } from 'src/services/machines';
+import { useQuasar } from 'quasar';
+import { apiErrorMessage } from 'src/services/errors';
+import {
+  listMachines,
+  revokeToken,
+  type ListMachinesParams,
+  type Machine,
+} from 'src/services/machines';
+import { liveDialog } from 'src/utils/liveDialog';
+import { notify } from 'src/utils/notify';
 import { useAuthStore } from 'src/stores/auth';
 import { DEFAULT_PAGE_SIZE } from 'src/utils/machineQuery';
 import {
@@ -197,6 +208,38 @@ const actionGroups = computed(() =>
 );
 // C2: allowing re-enrolment, from the selection.
 const canReenroll = computed(() => auth.can('machine', 'write'));
+
+// « Annuaire : périmé »: revoking the token of a poste whose computer object
+// is disabled or gone, one click from the filter (plan-lecture-annuaire.md
+// §4.3). Never automatic: the server proposes, a person decides.
+const $q = useQuasar();
+const revokeStale = computed(
+  () => filters.value.directoryStatus === 'stale' && auth.can('machine', 'write'),
+);
+
+function confirmRevoke(row: Machine): void {
+  const host = row.hostname ?? row.machine_uuid;
+  liveDialog($q, () => ({
+    title: t('directory.revoke.title'),
+    message: t('directory.revoke.confirm', { host }),
+    cancel: { flat: true, noCaps: true, label: t('directory.revoke.cancel') },
+    ok: { color: 'negative', noCaps: true, label: t('directory.revoke.action') },
+    persistent: true,
+  })).onOk(() => {
+    void (async () => {
+      try {
+        await revokeToken(row.id);
+        notify($q, () => ({ type: 'positive', message: t('directory.revoke.done', { host }) }));
+        await reload();
+      } catch (e) {
+        notify($q, () => ({
+          type: 'negative',
+          message: apiErrorMessage(e, t('directory.revoke.failed')),
+        }));
+      }
+    })();
+  });
+}
 
 // Rows are ticked for a bulk action, and only for one: an account that may do
 // nothing with a selection got checkboxes that did nothing but pause the
