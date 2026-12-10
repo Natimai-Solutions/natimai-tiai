@@ -134,7 +134,7 @@ Scope notes:
   without tying up the computer. Repair (`/spotfix`) is outside the catalogue.
 - `spooler_reset` goes through the **service control manager** rather than
   `net stop spooler`: the API gives the service's real state instead of a
-  localized sentence, and makes it possible to **wait** for the actual stop
+  localised sentence, and makes it possible to **wait** for the actual stop
   before deleting the files — otherwise the purge races a service that has not
   yet released its handles. Only `.spl` and `.shd` files are deleted; the
   service is restarted even if the purge failed.
@@ -218,7 +218,7 @@ on some computers and not on others.
 directory placed before System32 in the `PATH` would otherwise turn each of
 these commands into SYSTEM code execution. The rule applies to **everything**
 the agent launches, PowerShell included (Defender scans, Windows Update, TPM
-reading): resolution is centralized in
+reading): resolution is centralised in
 [`internal/winpath`](internal/winpath/winpath.go), and no call may hand a bare
 name such as `"powershell"` back to `exec`.
 
@@ -259,7 +259,7 @@ hexadecimal when it is an HRESULT: `0x80070005` is recognizable, `2147942405`
 says nothing.
 
 The command worker remains **sequential**: a long command delays the following
-ones on the same computer. This behavior is deliberate, and made visible by
+ones on the same computer. This behaviour is deliberate, and made visible by
 `running`.
 
 ## Windows Update
@@ -304,7 +304,7 @@ finishes *while* a heartbeat is in flight must not be marked as sent by that
 heartbeat's acknowledgment, otherwise the fresh reading would stay cached until
 the next cycle — six hours later.
 
-**All WUA operations are serialized** by a shared mutex: the background
+**All WUA operations are serialised** by a shared mutex: the background
 collection, a `wu_scan` and an installation can never open two WUA sessions at
 the same time. That is the documented way to get "another installation is
 already running" from Windows, and with a six-hour cycle the collision would
@@ -420,7 +420,7 @@ for two reasons, neither of them cosmetic.
 First, the **payload must stay intact**: `runPowerShell` goes through
 `Out-String`, whose formatter wraps lines at the host width — an update title
 exceeds it effortlessly, and a JSON document cut at column 120 is no longer a
-JSON document. Here the serialized string is written directly to the standard
+JSON document. Here the serialised string is written directly to the standard
 output handle as UTF-8 bytes, bypassing the console encoder
 (`[Console]::OutputEncoding` throws when no console is attached — the case of a
 service).
@@ -507,7 +507,7 @@ identifier so that the answer is stable from one poll to the next.
 key (YAML) or the `ReportSessionUsername` registry value (`REG_DWORD`, `0` =
 off) controls whether it is **reported**; presence itself is always reported.
 The name is read locally — that is what makes it possible to tell a user
-session from the logon screen — then dropped before serialization: it never
+session from the logon screen — then dropped before serialisation: it never
 leaves the computer when the option is off. It is **never** logged, at any
 level. The console then shows "User logged on" without an identity. Default:
 enabled.
@@ -631,7 +631,7 @@ designate "a computer in the domain", often on another site.
 
 `location` (YAML) or `Location` (registry, `REG_SZ`): where the computer is,
 as free text — "Lycée de Tamanui". Empty by default, because the agent has no
-way of guessing it. Reported as is at enrollment and **on every heartbeat**,
+way of guessing it. Reported as is at enrolment and **on every heartbeat**,
 empty value included: this is what makes it possible to *clear* on the server
 side the location of a computer that has moved or whose GPO has removed the
 setting, whereas an agent predating the field leaves the stored value
@@ -647,7 +647,7 @@ settings nor their exception list. A fleet that pushes `HTTPS_PROXY` as a
 system variable used to send every heartbeat to the school's proxy, which
 answered 407 to an agent with no credentials to give it. The server is on the
 local network: a direct connection is what every deployment wanted.
-`environment` restores the old behavior; a URL (`http://proxy:3128`,
+`environment` restores the old behaviour; a URL (`http://proxy:3128`,
 `http://user:mdp@proxy:3128`, `socks5://…`) enforces that proxy. The choice is
 logged once at startup, password redacted; an invalid value is logged and the
 agent connects directly rather than refusing to start (`api.ParseProxy`).
@@ -655,7 +655,7 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
 ## HTTPS and redirects
 
 - **`http://` refused by default** (audit S22, agent released after v1.1.0).
-  The enrollment secret, then the computer's token, would travel in clear
+  The enrolment secret, then the computer's token, would travel in clear
   text: an `api_base_url` using `http://` is an unusable configuration
   (`api_base_url "…" is http://: … use https://, or set AllowInsecureHTTP=1`).
   A scheme other than `http`/`https` is refused in all cases
@@ -696,18 +696,18 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
   the `LocalSystem` service), never written in clear text in the YAML.
 - Machine scope alone would let **any local session** decrypt `token.dat`: the
   agent therefore mixes **per-computer entropy** into the encryption (32 random
-  bytes, generated at first enrollment), stored in
+  bytes, generated at first enrolment), stored in
   `HKLM\SOFTWARE\Tiai\TokenEntropy` — a key restricted to SYSTEM +
   Administrators. Both pieces are needed to decrypt. A token written before the
   entropy existed is re-encrypted with it on first load; lost entropy (key
   deleted, computer re-imaged) costs a re-enrollment, never a service that
   refuses to start.
-- **ACLs of the two sensitive locations.** `HKLM\SOFTWARE\Tiai` (enrollment
+- **ACLs of the two sensitive locations.** `HKLM\SOFTWARE\Tiai` (enrolment
   secret, `TokenEntropy`) would otherwise inherit from `HKLM\SOFTWARE`,
   readable by any authenticated user, and `%ProgramData%\Tiai` (`token.dat`)
   the read permissions of `%ProgramData%`. The three installation paths set the
   **same** protected DACL (no inheritance), with well-known SIDs rather than
-  localized group names:
+  localised group names:
 
   | Location | SDDL |
   |---|---|
@@ -729,11 +729,11 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
   it: `--config C:\config.yaml` would otherwise restrict the whole of `C:\`; a
   pre-existing custom folder is flagged and left as is.
 - A token the server no longer honors (revoked from the console) is
-  **dropped on the first 401**: the agent then retries enrollment with the
+  **dropped on the first 401**: the agent then retries enrolment with the
   fleet secret. As long as the revocation holds, the server answers 403 and the
   agent waits; as soon as an admin clicks "Allow re-enrolment", the computer
-  comes back on its own. Same wait for an enrollment **pending approval**: one
-  enrollment attempt per step, the first after one minute, then doubling each
+  comes back on its own. Same wait for an enrolment **pending approval**: one
+  enrolment attempt per step, the first after one minute, then doubling each
   time up to a 15-minute cap — 1, 2, 4, 8 then 15 minutes, each with jitter
   (between half the step and the step). An approval given from the console is
   thus picked up within the following minutes. In steady state, a computer
@@ -748,11 +748,11 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
   bring it back to the first step: the agent waits for the longer of the wait
   step and the ordinary back-off, then resumes the wait where it was. (If a 429
   brought it back to one minute, a room of pending computers behind the same
-  address would saturate the enrollment limiter indefinitely: each refusal from
-  the limiter would set up another.) If enrollment succeeds and it is the next
+  address would saturate the enrolment limiter indefinitely: each refusal from
+  the limiter would set up another.) If enrolment succeeds and it is the next
   heartbeat that fails, the wait is over: it is an ordinary failure.
 
-  **Enrollment limiter (429).** The server accepts 30 enrollments per
+  **Enrolment limiter (429).** The server accepts 30 enrolments per
   5 minutes per source address, "pending" attempts included, and beyond that
   answers `429` with `Retry-After: 300`. On a LAN where each computer has its
   own address, it goes unnoticed; it matters when a whole site arrives through
@@ -764,9 +764,9 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
     an approval refusal;
   - at the 15-minute cap, reads a 429 as "this address is asking for more than
     the limiter grants" and moves to a **30-minute** step (15 to 30 with
-    jitter, the value before v1.2.1), which it keeps until it enrolls. About 70
+    jitter, the value before v1.2.1), which it keeps until it enrols. About 70
     pending computers at five attempts per hour are enough to exceed the
-    limiter's 360 enrollments per hour; each 429 slows one computer down, and
+    limiter's 360 enrolments per hour; each 429 slows one computer down, and
     they stop once the address's rate holds.
 
   Simulated against the server's limiter ([`hold_test.go`](internal/agent/hold_test.go),
@@ -786,7 +786,7 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
   version does not announce it and is never asked. When the token is old
   enough, the heartbeat response carries `new_token`, and the agent
   ([`internal/agent/token.go`](internal/agent/token.go)):
-  1. **writes it first** to `token.dat`, through the same path as enrollment
+  1. **writes it first** to `token.dat`, through the same path as enrolment
      (`config.SaveToken`: DPAPI machine scope + per-computer entropy),
      atomically — temporary file flushed to disk (`fsync`) then renamed over
      the old one, temporary file deleted on failure;
@@ -808,7 +808,7 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
 - Exponential back-off (capped at `backoff_max_seconds`) if the server is
   unreachable, **with jitter**: the actual delay is drawn uniformly between
   half the step and the step (*equal jitter*). Without it, a server outage
-  synchronizes the fleet — every agent fails in the same minute, doubles at the
+  synchronises the fleet — every agent fails in the same minute, doubles at the
   same pace up to the same cap, and the whole fleet comes back in the same
   minute with its queued results and its WU/inventory blocks. Neither *full
   jitter* (a retry a few seconds after the failure would hammer a downed
@@ -816,12 +816,12 @@ agent connects directly rather than refusing to start (`api.ParseProxy`).
   after startup is not delayed: it is the computer's presence signal, and a
   startup is already its own spreading. The only exception to the cap: a `429`
   carrying `Retry-After` (seconds) is never retried before that delay, capped
-  at 15 minutes — see "Enrollment limiter", § Identity & security.
+  at 15 minutes — see "Enrolment limiter", § Identity & security.
 - Durable local queue for **command results**: a scan finished while the
   server was down is replayed at the next contact — including the result of a
   `reboot`, if the computer goes down before the POST succeeds. After a
   `shutdown`, the replay waits for the computer to be switched back on — that
-  is the honest behavior: nobody is watching a machine that is off.
+  is the honest behaviour: nobody is watching a machine that is off.
   State/threats are rebuilt on every heartbeat (not queued), and the Windows
   Update state stays cached until a heartbeat has actually delivered it.
 - **Software package** folder (`C:\ProgramData\Tiai\packages\<id>`): an
@@ -875,7 +875,7 @@ what the server keeps (16 keys, 1,024 characters per text), or that a list
 cannot carry (a title containing a line break), goes out without a code; a
 failed command's output that is too long loses only its own code. The note
 "[…] output truncated to N KiB by the agent" is not a code: the console
-recognizes it at the end of the text.
+recognises it at the end of the text.
 
 ## Build & test
 
@@ -953,7 +953,7 @@ Logs go to **stderr and** to `<config folder>\agent.log`
 (`C:\ProgramData\Tiai\agent.log` by default; rotated to `.old` beyond
 5 MiB) — essential in service mode, where stderr goes nowhere.
 Level via `log_level` (YAML) or the `LogLevel` registry value: `INFO` by
-default (startup, identity, enrollment, commands run + duration, errors);
+default (startup, identity, enrolment, commands run + duration, errors);
 `DEBUG` also logs every silent heartbeat — useful to check that the agent is
 actually polling during tests. The logged-on user's name is not logged at any
 level; only the disabling of its reporting is logged, once at startup, to make

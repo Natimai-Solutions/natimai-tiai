@@ -122,7 +122,7 @@ describe('format in English', () => {
 
   it('words the e-mail cadences, the shared list included', () => {
     setLocale('en');
-    expect(emailPreferenceLabel('none')).toBe('No email');
+    expect(emailPreferenceLabel('none')).toBe('No e-mail');
     expect(EMAIL_PREFERENCE_OPTIONS[3]!.label).toBe('Daily summary, every day');
     expect(EMAIL_PREFERENCE_OPTIONS[0]!.hint).toContain('Nothing will be sent to you');
   });
@@ -135,7 +135,7 @@ describe('format follows a change of language', () => {
     expect(ramLabel(32768, 2, 4)).toBe('32 Gio (2 barrette(s) sur 4)');
     setLocale('en');
     expect(onlineLabel(true)).toBe('Computer on');
-    expect(EMAIL_PREFERENCE_OPTIONS[0]!.label).toBe('No email');
+    expect(EMAIL_PREFERENCE_OPTIONS[0]!.label).toBe('No e-mail');
     setLocale('fr');
     expect(onlineLabel(true)).toBe('Poste allumé');
     expect(threatStatusLabel('allow_failed')).toBe("Échec d'autorisation");

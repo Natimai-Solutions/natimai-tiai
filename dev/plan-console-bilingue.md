@@ -191,7 +191,10 @@ serveur à jour traduit le code. Rien ne change pour un agent non mis à jour.
 Chaque guide a sa version anglaise à côté de lui, `X.en.md` : README,
 DEPLOYMENT.md, les README de `agent/`, `backend/`, `frontend/` et de
 `deploy/gpo`, `deploy/msi`, `deploy/packages`. Les libellés de la console y
-sont cités tels que le catalogue anglais les écrit. Le français reste la
+sont cités tels que le catalogue anglais les écrit. L'anglais est britannique,
+comme celui de la console et des e-mails (« enrolment », « licence »,
+« catalogue », « e-mail », « -ise ») ; les paramètres fictifs des commandes
+sont traduits (`<server>`, `<project>`, `YYYYMMDD`). Le français reste la
 référence : une modification s'écrit d'abord dans `X.md`, puis se reporte
 dans `X.en.md` dans le même commit. `backend/tests/test_docs_english.py`
 vérifie la présence de chaque version, les liens croisés et des titres

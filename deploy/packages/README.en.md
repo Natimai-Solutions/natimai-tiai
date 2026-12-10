@@ -8,7 +8,7 @@ in three ways:
 | Way | For what | What is authoritative on the computer |
 |---|---|---|
 | **winget** | Common software from the Microsoft repository: Firefox, Chrome, 7-Zip, VLC, LibreOffice, Adobe Reader… | The GPO turns winget on for the computer. winget downloads the installer and checks its hash. |
-| **Signed package** (method B) | Everything else: a `.exe` or a `.msi` with its command line, and accompanying files (a `.iss` answer file, a license file…). | The package is signed by **your** certificate, which the GPO approves. |
+| **Signed package** (method B) | Everything else: a `.exe` or a `.msi` with its command line, and accompanying files (a `.iss` answer file, a licence file…). | The package is signed by **your** certificate, which the GPO approves. |
 | **Approved publisher** (method A, fallback) | A `.exe` signed by its publisher, when you do not want to or cannot sign it yourself (e.g. Pronote, signed by INDEX EDUCATION SAS). | The GPO approves the publisher's name, and Windows validates the file's signature. |
 
 All three are **off by default**. As long as no GPO opens them, a computer
@@ -236,7 +236,7 @@ command remains separate.
 
 ## 4. Retiring a package
 
-**Retire** takes a package out of the catalog: it can no longer be installed,
+**Retire** takes a package out of the catalogue: it can no longer be installed,
 but it can still be uninstalled and its history is kept. **Return to the
 catalogue** puts it back.
 

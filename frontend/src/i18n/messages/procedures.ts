@@ -2,7 +2,7 @@ import type { Translation } from './types';
 
 /**
  * Procédures par modèle de poste (C11, dev/plan-procedures-pieces-jointes.md
- * §4.2): the card at the head of a poste's « Interventions » tab, its edit
+ * §4.2): the card at the head of a poste's « Historique » (History) tab, its edit
  * dialog and the list of every note.
  */
 const fr = {

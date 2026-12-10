@@ -81,7 +81,7 @@ removes it.
 
 `-ApiBaseUrl` with `http://` (direct HTTP port of the backend, test network
 only) requires `-AllowInsecureHttp true`: without it, the agent refuses the
-URL, since the enrollment secret and then the token would travel in clear
+URL, since the enrolment secret and then the token would travel in clear
 text. Its service does not stop for all that: it stays "Running", does not
 contact the server, and writes why in `agent.log` every 1 to 15 minutes
 (`agent: cannot run yet (api_base_url … is http://…)`); the script also reports
@@ -98,7 +98,7 @@ next attempt, without a restart.
   registry before restarting the service.
 - **Removal.** Without the parameter, the `AllowInsecureHTTP` registry value is
   not touched; `-AllowInsecureHttp false` removes a previously set
-  authorization. An agent that is already running, however, only rereads the
+  authorisation. An agent that is already running, however, only rereads the
   registry when its service starts (§4): it carries on with `http://` until
   its next restart.
 
@@ -107,7 +107,7 @@ System → Logon → Always wait for the network at computer startup and logon**
 Without it, the first startup can begin before the share is reachable
 (the script waits all the same up to `-ShareTimeoutSeconds`, 120 s by default).
 
-## 3. The enrollment secret
+## 3. The enrolment secret
 
 GPO script parameters are stored in `scripts.ini`, in SYSVOL, **readable by
 any authenticated user** — the same problem as with registry preferences
@@ -131,7 +131,7 @@ computer; the agent then switches to its personal token (DPAPI-encrypted in
    next startup (see below for when the agent reads it);
 3. restricts the ACLs of `HKLM\SOFTWARE\Tiai` and `C:\ProgramData\Tiai` to
    SYSTEM + Administrators: by default, any user of the computer could read the
-   enrollment secret and the encrypted token there;
+   enrolment secret and the encrypted token there;
 4. `install` + `Automatic` + `start`.
 
 **When the agent reads the registry.** When its service starts, and only
@@ -141,7 +141,7 @@ when the script executes: the value it has just written is only applied at the
 `Restart-Service TiaiAgent`. Two exceptions: the script that replaces the
 binary restarts the service after writing the registry, so the agent update
 carries the new settings with it; and an agent waiting for a usable
-configuration (no `ApiBaseURL`, `http://` URL without authorization) rereads
+configuration (no `ApiBaseURL`, `http://` URL without authorisation) rereads
 it at each attempt, every 1 to 15 minutes. The `Deploy*` values of software
 deployment, set elsewhere, are reread for each command.
 
@@ -180,7 +180,7 @@ to keep the token and the local queue.
 Note that purging `C:\ProgramData\Tiai` does not necessarily give the computer
 a new identity: the anchor is the SMBIOS UUID, `agent_id` being only a
 fallback. On real hardware the computer therefore comes back with the same
-`machine_uuid` — with no consequence, since enrollment is idempotent on the
+`machine_uuid` — with no consequence, since enrolment is idempotent on the
 server side.
 
 ## Notes

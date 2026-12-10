@@ -227,7 +227,7 @@ Un `noProxy` dans `config.json` n'atteint pas les services de la stack, dont
 
 ## Générer les secrets
 
-Quatre valeurs du `.env` doivent être générées aléatoirement — format recommandé
+Six valeurs du `.env` doivent être générées aléatoirement — format recommandé
 **32 octets en hexadécimal**, qui évite tout problème de quoting et d'encodage :
 
 | Variable | Usage | Conséquence d'une valeur faible |
@@ -241,14 +241,14 @@ Quatre valeurs du `.env` doivent être générées aléatoirement — format rec
 
 ```bash
 # Linux / macOS / Git Bash
-for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD; do
+for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD TOTP_ENCRYPTION_KEY; do
   echo "$v=$(openssl rand -hex 32)"
 done
 ```
 
 ```powershell
 # Windows — générateur cryptographique .NET, pas Get-Random
-'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD' | ForEach-Object {
+'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD','TOTP_ENCRYPTION_KEY' | ForEach-Object {
     $b = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
     "$_=" + [System.BitConverter]::ToString($b).Replace('-','').ToLower()
@@ -1013,7 +1013,7 @@ contient des fichiers (base neuve ou vidée).
 photo de panne ne se reconstruit pas (§ « Sauvegardes et restauration »).
 
 Dans la console, les pièces jointes s'ajoutent dans le dialogue d'une ligne du
-journal (fiche du poste, onglet « Interventions » ; droits de l'intervention :
+journal (fiche du poste, onglet « Historique » ; droits de l'intervention :
 `intervention:read` pour voir et télécharger, `intervention:write` pour ajouter
 et supprimer). Une photo JPEG ou WebP est toujours redessinée avant l'envoi
 (2 560 px de côté au plus, JPEG 0,85), ce qui en retire l'EXIF ; un PNG l'est
@@ -1687,7 +1687,7 @@ vers le VLAN d'un lycée. Ce que ce serveur a, en revanche, c'est le parc
 lui-même : chaque poste encore allumé sur le site est une machine du bon
 domaine de diffusion.
 
-`WOL_RELAY_ENABLED=true` change donc ce que fait le bouton « Réveiller » :
+`WOL_RELAY_ENABLED=true` change donc ce que fait le bouton « Réveiller le poste » :
 
 1. le serveur **n'émet plus rien** ; il met le réveil en file, sur la fiche du
    poste visé, comme une commande ordinaire (`wake_on_lan`, statut « en

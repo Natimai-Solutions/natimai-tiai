@@ -6,7 +6,7 @@
 [![Backend coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/jburckel/80b72bc52448a36bc1a08370a68c88a1/raw/tiai-coverage-backend.json)](https://github.com/Natimai-Solutions/natimai-Tiai/actions/workflows/ci.yml)
 [![Frontend coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/jburckel/80b72bc52448a36bc1a08370a68c88a1/raw/tiai-coverage-frontend.json)](https://github.com/Natimai-Solutions/natimai-Tiai/actions/workflows/ci.yml)
 
-> **IT fleet management console** — centralized control of a fleet of Windows computers.
+> **IT fleet management console** — centralised control of a fleet of Windows computers.
 >
 > *"Tīa'i"* — in Reo Tahiti: *guardian, watchman, to keep, to protect.*
 
@@ -42,7 +42,7 @@ and naturally handles computers that are switched off.
   explicit decision — never automatically. Reset of the Windows Update
   components (Microsoft procedure) for a computer that no longer updates at
   all.
-- **Maintenance & diagnostics** — a closed catalog of common Windows commands
+- **Maintenance & diagnostics** — a closed catalogue of common Windows commands
   (group policies, DNS cache, clock, print spooler, integrity and disk checks)
   and two read-only diagnostics whose output is shown in the console.
 - **Power** — remote restart and shutdown, each behind a confirmation,
@@ -85,7 +85,7 @@ and naturally handles computers that are switched off.
   LTSC), forbidden software installed, computer out of contact, warranty about
   to end. An alert opens and resolves on its own, with its date; it is on the
   computer's page, on a page that groups them by rule, in the daily summary,
-  and can open a check on the computer. An unhealthy disk is reported by email
+  and can open a check on the computer. An unhealthy disk is reported by e-mail
   on the spot. Rules, thresholds and the list of forbidden software are set in
   Settings.
 - **Assets** — what the computer does not know about itself: inventory number,
@@ -120,11 +120,11 @@ and naturally handles computers that are switched off.
   tab on the Software page, with the share of computers up to date. Local
   administrators and winget are only collected if the agent is allowed to
   (disabled by default).
-- **Software licenses** — what the school is entitled to install: programs
+- **Software licences** — what the school is entitled to install: programs
   covered (a fragment of their name, all versions included), number of
   computers, expiry, supplier and order reference — never the key. The
-  Software page says "32 installations for 30 licenses" and leads to the
-  computers concerned; licenses that are exceeded or about to expire have
+  Software page says "32 installations for 30 licences" and leads to the
+  computers concerned; licences that are exceeded or about to expire have
   their dashboard card and their section in the daily summary.
 - **Trends** — how the dashboard counters evolve over 3, 12 or 24 months
   (snapshotted every day, kept per place: an account confined to some places
@@ -136,18 +136,18 @@ and naturally handles computers that are switched off.
   default), a risky command (restart, shutdown, updates, deployment of a
   package) or a risky schedule is not sent: it waits for the agreement of a
   second account that holds the same permissions and sees all the targeted
-  computers, on the "Approvals" page (badge in the menu, email, webhook
+  computers, on the "Approvals" page (badge in the menu, e-mail, webhook
   `approval.requested`). What is approved is the list frozen at request time,
   rechecked at the time of approval. Settings refuses to turn it on with only
   one account able to approve (when turned on by the environment, it then
   refuses risky actions beyond the threshold).
 - **Attachments and procedures** — a line of a computer's log carries its
-  photos and PDFs (ten at most, recognized by their content, always served as
+  photos and PDFs (ten at most, recognised by their content, always served as
   downloads): photos are downscaled and stripped of their metadata (GPS
   position included) before upload; they are bounded in size, quota and
   retention period, and are part of the daily backup. Each computer model has
   its **procedure note** ("the BIOS opens with F2"), at the top of the
-  "Interventions" tab of each of its computers, written by the technicians who
+  "History" tab of each of its computers, written by the technicians who
   see the whole fleet, its replaced text kept in the audit log.
 - **Verified directory** — optionally, the server reads the directory itself
   over LDAP (read-only service account), or designated computers read the
@@ -172,7 +172,7 @@ and naturally handles computers that are switched off.
   becomes "Inactive", filterable, counted on the dashboard and in the daily
   summary. The dashboard, the list and a computer's page refresh on their own,
   at the pace of the agents' reports.
-- **Emails, at everyone's own pace** — each account chooses what it receives:
+- **E-mails, at everyone's own pace** — each account chooses what it receives:
   nothing, an immediate alert for each threat detected, a daily summary on the
   days when there is something to deal with, or a summary every morning —
   state of the fleet, stale antivirus, critical patches pending. "Nothing to
@@ -180,18 +180,18 @@ and naturally handles computers that are switched off.
   what is *yours*: the checks assigned to you, the maintenance you own. An
   assigned check is announced on the spot. Once a week, a review compares the
   fleet with the previous week and reminds each owner of their maintenance
-  due. Emails are sent as HTML with their text version. Each email goes
+  due. E-mails are sent as HTML with their text version. Each e-mail goes
   through a queue in the database and is retried in case of a sending
   incident: a message that was decided is never lost. Sending (Mailgun or any
   SMTP server) is configured from the Settings page, credentials encrypted in
-  the database, with a test email button.
+  the database, with a test e-mail button.
 - **Hardware and software inventory** — what each computer *is*:
   manufacturer, model, chassis, motherboard, BIOS, processor, memory modules
   and free slots, disks (type, health, encryption), volumes with their usage,
   network adapters, graphics cards. And what it *carries*: the installed
   software, read from the registry like "Apps & features" — never through
   `Win32_Product`, whose enumeration triggers an MSI check of every package on
-  every computer. A fleet-wide catalog answers "who still has Java 8" in one
+  every computer. A fleet-wide catalogue answers "who still has Java 8" in one
   click. The computer list can be filtered by manufacturer, model, processor,
   computer type and amount of memory, and exported to **Excel** or CSV with
   the columns of your choice — a default set, and everything else on the page
@@ -231,7 +231,7 @@ execution is fixed in the agent binary.
 |---|---|
 | **Agent** | Go — single static binary, Windows service, small footprint |
 | **Backend** | FastAPI (async) + SQLAlchemy, versioned REST API |
-| **Database** | PostgreSQL — including the email queue (outbox) and the background tasks |
+| **Database** | PostgreSQL — including the e-mail queue (outbox) and the background tasks |
 | **Console** | Quasar / Vue 3 |
 | **Infra** | docker-compose + Caddy (reverse proxy and TLS termination) |
 
@@ -250,13 +250,13 @@ execution is fixed in the agent binary.
 | Intervention log | 🟢 Delivered |
 | Requested checks | 🟢 Delivered |
 | Maintenance (cycles, owners, sessions) | 🟢 Delivered |
-| Alerts (closed rules, summary, email, automatic check) | 🟢 Delivered |
+| Alerts (closed rules, summary, e-mail, automatic check) | 🟢 Delivered |
 | Assets (purchase, warranty, loans, import, QR labels, Windows 11) | 🟢 Delivered |
 | Schedules (windows, wake and shutdown, staged deployment) | 🟢 Delivered |
 | User reports (QR without an account, triage queue), check priorities | 🟢 Delivered |
 | Computer compliance, third-party updates (winget) | 🟢 Delivered |
 | Directory reading, by the server (LDAP) or by designated computers (verified rooms and relays) | 🟢 Delivered — to be validated on a real domain |
-| Software licenses (count, overuse, expiry dates) | 🟢 Delivered |
+| Software licences (count, overuse, expiry dates) | 🟢 Delivered |
 | Second factor, sign-in through the directory (OpenID Connect) | 🟢 Delivered |
 | Webhooks (signed JSON, Teams, Mattermost), personal API tokens | 🟢 Delivered |
 | Trends, indicators, recurring failures, Excel report | 🟢 Delivered |
@@ -322,7 +322,7 @@ Updating and rolling back:
 [DEPLOYMENT.en.md](DEPLOYMENT.en.md#updating-the-server).
 
 A dev/test variant brings up the same stack without a certificate. The agent,
-for its part, is deployed by GPO on the computers and enrolls on its own at
+for its part, is deployed by GPO on the computers and enrols on its own at
 first start.
 
 The TLS modes, the server's environment variables and the agent settings are
@@ -343,7 +343,7 @@ Windows with Defender active and network access to the server.
   commands (shutdown, restart, update installation) being a separate
   permission —, audit log and rate limiting. A group can be **confined to
   locations, buildings or rooms**: its members only see and control those
-  computers, everywhere in the console and in the emails (an out-of-scope
+  computers, everywhere in the console and in the e-mails (an out-of-scope
   computer answers "not found").
 - **Revocable sessions**: a sign-in is a session held by the server. The
   access token lives for a quarter of an hour, in the page's memory; the
@@ -357,7 +357,7 @@ Windows with Defender active and network access to the server.
   themselves; only administrators have control over everything.
 - **Sign-in without information leaks**: same response and same computation
   time for an unknown address, a deactivated account or a wrong password;
-  email addresses are case-insensitive.
+  e-mail addresses are case-insensitive.
 - **Two-factor authentication** (TOTP) from "My account", with ten backup
   codes; can be enforced per group. It is only asked for after a correct
   password, and the password alone opens nothing; single-use codes, lockout
@@ -369,7 +369,7 @@ Windows with Defender active and network access to the server.
   read-only by default, with a bounded lifetime, revocable, never on the
   account itself. Signed **outgoing webhooks**, whose internal network
   addresses are refused: the server is not used as a bounce.
-- **Closed command catalog**: no script runner, no modification of the
+- **Closed command catalogue**: no script runner, no modification of the
   registry, files, firewall or accounts — a compromised server can only
   trigger the planned actions.
 - **One command at a time per computer**: the same command is not queued again
@@ -412,9 +412,9 @@ a public issue.
   items are not there: they are kept in a private repository
   (`internal-docs`, folder `tiai/`), which these documents cite by its path.
 
-## License
+## Licence
 
-Distributed under the **Apache 2.0** license. See [LICENSE](LICENSE) for the full text.
+Distributed under the **Apache 2.0** licence. See [LICENSE](LICENSE) for the full text.
 
 ```
 Copyright 2026 Natimai

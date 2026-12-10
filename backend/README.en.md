@@ -2,10 +2,10 @@
 
 *Version française : [README.md](README.md)*
 
-FastAPI API (async) + worker (a single asyncio loop: email outbox and periodic
+FastAPI API (async) + worker (a single asyncio loop: e-mail outbox and periodic
 tasks). "Features" architecture (inspired by `fastapi-ecommerce`),
 SQLModel on PostgreSQL (psycopg 3), Alembic migrations. All state goes through
-Postgres — pending commands, emails to send — there is no Redis and no external
+Postgres — pending commands, e-mails to send — there is no Redis and no external
 task queue.
 
 ## Layout
@@ -48,19 +48,19 @@ Adding a dependency: `uv add <pkg>` (or `uv add --dev <pkg>` for the dev group).
 
 ## Endpoints
 
-**Agent** (auth: enrollment secret, then a per-computer token)
+**Agent** (auth: enrolment secret, then a per-computer token)
 - `POST /api/v1/agent/enroll` — `X-Enrollment-Secret` header, returns the computer's token.
   A `machine_uuid` that already holds a valid token gets a 403
   `machine.enrollment.approval_required`: the request waits for
   `POST /api/v1/machines/{id}/allow-reenroll` from the console. Exception:
-  the lost enrollment response, when the issued token has not yet been used for
-  any request (`DEPLOYMENT.en.md` § "One single exception: the lost enrollment
+  the lost enrolment response, when the issued token has not yet been used for
+  any request (`DEPLOYMENT.en.md` § "One single exception: the lost enrolment
   response").
 - `POST /api/v1/agent/heartbeat` — `Authorization: Bearer <token>`, returns pending commands, and `new_token` when the token is due for renewal (see *Agent token rotation*).
 - `POST /api/v1/agent/commands/{id}/result` — execution result.
 
 **Console** (auth: user JWT backed by a server-side session, see *Console sessions*)
-- `POST /api/v1/auth/login` — email + password (OAuth2 password): opens a session, returns the access token and sets the session token in a cookie.
+- `POST /api/v1/auth/login` — e-mail + password (OAuth2 password): opens a session, returns the access token and sets the session token in a cookie.
   After 5 failures less than 15 min apart, the account is locked for 15 min for the addresses that failed (for all but its usual addresses if the attempts come from 10 or more addresses); 20 failures, even spread out, within 24 h lock it for 24 h for the addresses that failed during that window (same 10-address rule), and a successful login does not lift this lock; the response remains the 401 `auth.credentials.invalid` (see *Account lockout* in `DEPLOYMENT.en.md`).
 - `POST /api/v1/auth/refresh` — exchanges the cookie for a new access token (and a new cookie); `POST /api/v1/auth/logout` closes the current session.
 - `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` — the account's open sessions, and closing one of them (audit `auth.session_revoked`).
@@ -122,7 +122,7 @@ carry it. It comes into play in three places:
 **Only `pending` commands go stale.** Once delivered, the command belongs
 to the agent and its verdict is authoritative: a command handed to an agent that never
 came back stays `delivered` in the history — this is the expected
-behavior, not a forgotten row. Moving it to `expired` would say "never
+behaviour, not a forgotten row. Moving it to `expired` would say "never
 delivered", which is false, and if the agent eventually answers — a computer
 switched back on after weeks replays its local queue of results — its verdict
 is written on the original row. Past its time limit, it simply stops
@@ -232,7 +232,7 @@ outside `local`):
 | account deletion | sessions deleted (`ON DELETE CASCADE`) |
 
 `crud.purge_expired_sessions` deletes expired or revoked sessions
-(they no longer authorize anything); it is meant for the worker's daily
+(they no longer authorise anything); it is meant for the worker's daily
 cleanup. `password_changed_at` remains a second line of defense: a token issued before a
 password change is refused whatever its session.
 
@@ -242,7 +242,7 @@ are compared and stored in lowercase (unique index on `lower(email)`).
 
 ## Users, groups & permissions
 
-Operators log in with a **JWT** (email + password, bcrypt hash). What
+Operators log in with a **JWT** (e-mail + password, bcrypt hash). What
 an account can do is the **union of its groups' permissions**
 ([models.py](app/features/user/models.py): `groups`, `group_permissions`,
 `user_groups`). A group is a named set of `resource:action`
@@ -272,7 +272,7 @@ itself. The Administrators group is out of reach even for an account that
 held the entire catalogue: it also grants future permissions.
 Every refusal is logged (`app.security`, "privilege escalation refused").
 
-Authorization goes through `(resource, action)` permissions
+Authorisation goes through `(resource, action)` permissions
 ([permissions.py](app/features/user/permissions.py)): routes ask for a
 capability via `require_permission(Resource.X, Action.Y)`, never a hard-coded
 group test. The catalogue (`PERMISSION_CATALOGUE`) is what the console's grid

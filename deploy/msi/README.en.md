@@ -26,7 +26,7 @@ at each boot. The MSI is the alternative when an internal policy mandates
   below) — the ones the agent already reads on top of its optional
   `config.yaml`.
 
-Enrollment (DPAPI token in `%ProgramData%\Tiai`) remains the agent's business
+Enrolment (DPAPI token in `%ProgramData%\Tiai`) remains the agent's business
 at first start: nothing to do on the installer side.
 
 ## Properties
@@ -68,12 +68,12 @@ further apart up to a quarter of an hour). It therefore starts again on its own
 as soon as the value is set — by GPO, for example — without waiting for a
 computer restart.
 
-Same behavior for an `APIBASEURL` with `http://` without `ALLOWINSECUREHTTP=1`:
+Same behaviour for an `APIBASEURL` with `http://` without `ALLOWINSECUREHTTP=1`:
 the service runs, does not contact the server, and repeats in `agent.log`
 `agent: cannot run yet (api_base_url … is http://…)` until the
 `AllowInsecureHTTP` value is set or the URL is switched to `https://`.
 Conversely, an agent that is working only rereads the registry when its
-service starts: a value changed afterwards (removing the authorization, for
+service starts: a value changed afterwards (removing the authorisation, for
 example) only takes effect at its next restart.
 
 ## Updating and uninstalling
@@ -84,7 +84,7 @@ example) only takes effect at its next restart.
   `%ProgramData%\Tiai` are **kept**: no need to pass the properties again.
 - **Uninstallation**: `msiexec /x` (or "Installed apps"). The service and the
   program files are removed; `HKLM\SOFTWARE\Tiai` and `%ProgramData%\Tiai`
-  (enrollment token, logs) are deliberately left in place — a reinstallation
+  (enrolment token, logs) are deliberately left in place — a reinstallation
   finds the computer as it was. Delete them by hand for a permanent removal.
 
 ## Deployment by GPO Software Installation

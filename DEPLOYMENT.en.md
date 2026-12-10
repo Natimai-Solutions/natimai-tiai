@@ -89,8 +89,8 @@ immediately, saying why; installed as a service, the agent stays "Running"
 but does not contact the server (see § "Windows agent
 settings").
 
-This port carries in cleartext everything the agents and the server exchange, **enrollment
-secret included** (the agent sends it in a header with every enrollment): an
+This port carries in cleartext everything the agents and the server exchange, **enrolment
+secret included** (the agent sends it in a header with every enrolment): an
 `ENROLLMENT_SECRET` that has been used in this mode must be considered disclosed and must
 be **changed before production** (see § "Generating the secrets").
 
@@ -227,13 +227,13 @@ A `noProxy` in `config.json` does not reach the stack's services, whose
 
 ## Generating the secrets
 
-Four values of the `.env` must be generated randomly — recommended format
+Six values of the `.env` must be generated randomly — recommended format
 **32 bytes in hexadecimal**, which avoids any quoting and encoding problem:
 
 | Variable | Use | Consequence of a weak value |
 |---|---|---|
-| `SECRET_KEY` | Signing of console JWTs; key from which the key that encrypts the email credentials saved in the console is derived | Any JWT becomes forgeable → admin access |
-| `ENROLLMENT_SECRET` | Agent enrollment header | Anyone can enroll a machine |
+| `SECRET_KEY` | Signing of console JWTs; key from which the key that encrypts the e-mail credentials saved in the console is derived | Any JWT becomes forgeable → admin access |
+| `ENROLLMENT_SECRET` | Agent enrolment header | Anyone can enrol a machine |
 | `POSTGRES_PASSWORD` | PostgreSQL administration account (superuser) | Full access to the database server |
 | `POSTGRES_APP_PASSWORD` | PostgreSQL application role, the backend's | Access to Tia'i's tables |
 | `FIRST_ADMIN_PASSWORD` | First console account | Admin access to the console |
@@ -241,14 +241,14 @@ Four values of the `.env` must be generated randomly — recommended format
 
 ```bash
 # Linux / macOS / Git Bash
-for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD; do
+for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD TOTP_ENCRYPTION_KEY; do
   echo "$v=$(openssl rand -hex 32)"
 done
 ```
 
 ```powershell
 # Windows — .NET cryptographic generator, not Get-Random
-'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD' | ForEach-Object {
+'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD','TOTP_ENCRYPTION_KEY' | ForEach-Object {
     $b = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
     "$_=" + [System.BitConverter]::ToString($b).Replace('-','').ToLower()
@@ -274,7 +274,7 @@ done
   sessions](#console-sessions)".
 - `FIRST_ADMIN_PASSWORD` must not exceed 72 bytes (bcrypt limit) and is
   only used at startup, to create the account if it does not exist.
-- `POSTGRES_PASSWORD` is only applied at the **first** initialization of the
+- `POSTGRES_PASSWORD` is only applied at the **first** initialisation of the
   database volume. Changing it afterwards breaks the connection: change the
   password in the database, or start again from a fresh volume (`docker compose down -v`,
   **destructive**).
@@ -297,23 +297,23 @@ It is never committed.
 | `TIAI_DEV_BACKEND_PORT` | `8800` | Host port of the backend over direct HTTP (dev override only) |
 | `TIAI_DEV_BACKEND_BIND` | `127.0.0.1` | Host address on which that port is published (dev override only). `0.0.0.0` opens it to the computers on the network, in cleartext (see § "Mode A") |
 | `BACKUP_KEEP_DAYS` | `14` | Retention of the daily dumps in `deploy/backups/`, and of the attachment copies the volume no longer contains — except when the volume is empty while the database still references some, or cannot tell: nothing is purged then (see § "Backups and restore") |
-| `BACKUP_ENCRYPT_RECIPIENT` | *(empty)* | `age` public key (`age1…`), or several separated by spaces: each daily dump is encrypted for them (`tiai-AAAAMMJJ-HHMMSS.dump.age`). Empty: cleartext dumps. Never the private key (see § "[Encrypting the backups](#encrypting-the-backups)") |
+| `BACKUP_ENCRYPT_RECIPIENT` | *(empty)* | `age` public key (`age1…`), or several separated by spaces: each daily dump is encrypted for them (`tiai-YYYYMMDD-HHMMSS.dump.age`). Empty: cleartext dumps. Never the private key (see § "[Encrypting the backups](#encrypting-the-backups)") |
 
 ### Backend
 
 | Variable | Default | Role |
 |---|---|---|
 | `ENVIRONMENT` | `production` | `local` / `staging` / `production`. Outside `local`: anti-placeholder guard and minimum secret length + masking of 500 errors. If absent, it means `production`: a `.env` that forgets it stays guarded |
-| `SECRET_KEY` | `changeme` | 32 characters minimum outside `local`. Signing of console JWTs, and derivation of the key that encrypts the email credentials saved in the console. **Changing it means entering those credentials again** (see "Email alerts") |
+| `SECRET_KEY` | `changeme` | 32 characters minimum outside `local`. Signing of console JWTs, and derivation of the key that encrypts the e-mail credentials saved in the console. **Changing it means entering those credentials again** (see "E-mail alerts") |
 | `TOTP_ENCRYPTION_KEY` | *(empty)* | Key that encrypts the two-factor authentication secrets (32 characters minimum advised). Empty: derived from `SECRET_KEY`, and **changing `SECRET_KEY` then makes every second factor unreadable** — each account can only get in with a recovery code, or after a reset by an administrator. Set it once and for all, and keep it |
 | `SECOND_FACTOR_MAX_FAILED_ATTEMPTS` | `5` | Wrong codes in a row, across any attempts, before the account's second factor is locked: `LOGIN_LOCKOUT_MINUTES` minutes the first time, then twice as long with each new series of wrong codes, 24 hours at most. Only a correct code resets the account |
 | `SECOND_FACTOR_CHALLENGE_MINUTES` | `5` | Time allowed to enter the code once the password has been accepted (1 to 30) |
 | `OIDC_ENABLED` | `false` | Sign-in through the directory (OpenID Connect, Entra ID first) — see "Directory sign-in" |
-| `OIDC_ISSUER` | *(empty)* | Issuer: `https://login.microsoftonline.com/<ID de locataire>/v2.0` for Entra ID (`<ID de locataire>` = tenant ID). One tenant, never `common` or `organizations` |
+| `OIDC_ISSUER` | *(empty)* | Issuer: `https://login.microsoftonline.com/<tenant ID>/v2.0` for Entra ID. One tenant, never `common` or `organizations` |
 | `OIDC_CLIENT_ID` | *(empty)* | Application (client) ID of the registration |
 | `OIDC_CLIENT_SECRET` | *(empty)* | Client secret of the registration. Never displayed by the console |
 | `OIDC_LABEL` | `Microsoft` | Label of the "Sign in with …" button |
-| `OIDC_REDIRECT_URI` | *(derived)* | Redirect URI; empty = `<URL de la console>/api/v1/auth/oidc/callback` (`<URL de la console>` = the console URL), the value to declare with the provider |
+| `OIDC_REDIRECT_URI` | *(derived)* | Redirect URI; empty = `<console URL>/api/v1/auth/oidc/callback`, the value to declare with the provider |
 | `OIDC_GROUPS_CLAIM` | `groups` | Token claim that carries the directory groups |
 | `OIDC_PROXY_URL` | *(empty)* | HTTP proxy for calls to the provider only (discovery, keys, token), like `MAILGUN_PROXY_URL` |
 | `OIDC_TIMEOUT_SECONDS` | `10` | Timeout of calls to the provider |
@@ -328,19 +328,19 @@ It is never committed.
 | `FIRST_ADMIN_EMAIL` / `FIRST_ADMIN_PASSWORD` | — | Admin account created at startup if it does not exist |
 | `PASSWORD_MIN_LENGTH` | `12` | Minimum length required of every password |
 | `PASSWORD_RESET_EXPIRE_MINUTES` | `60` | Validity of a "forgotten password" link, in minutes (5 to 10,080) |
-| `PASSWORD_RESET_COOLDOWN_MINUTES` / `PASSWORD_RESET_MAX_LIVE_LINKS` | `5` / `3` | "Forgotten password", counted **per account and per requesting address**: no new email within this delay (0 to 60 min) after the previous one requested from the same address, and at most this number of valid links at a time requested from it (1 to 10). A third party who exhausts their budget therefore leaves the account holder's intact, as the holder requests from their own computer. A request never cancels a link that is still valid; using a link cancels the others. The response (204) arrives after the same delay (half a second) whatever the outcome: neither its content nor its duration tells whether the account exists |
+| `PASSWORD_RESET_COOLDOWN_MINUTES` / `PASSWORD_RESET_MAX_LIVE_LINKS` | `5` / `3` | "Forgotten password", counted **per account and per requesting address**: no new e-mail within this delay (0 to 60 min) after the previous one requested from the same address, and at most this number of valid links at a time requested from it (1 to 10). A third party who exhausts their budget therefore leaves the account holder's intact, as the holder requests from their own computer. A request never cancels a link that is still valid; using a link cancels the others. The response (204) arrives after the same delay (half a second) whatever the outcome: neither its content nor its duration tells whether the account exists |
 | `PASSWORD_RESET_ACCOUNT_MAX_LIVE_LINKS` | `10` | Cap on valid links at a time for one account, **across all addresses** (1 to 100, at least `PASSWORD_RESET_MAX_LIVE_LINKS`): against flooding a mailbox from many addresses. A request from one of the account's usual addresses (see `LOGIN_KNOWN_ADDRESS_DAYS`) is not subject to it; none is while the account is under the slow-attempts lock (see *Account lockout*), where this link is the holder's way out — only each address's budget counts then |
-| `CONSOLE_BASE_URL` | `https://<TIAI_SERVER_NAME>` | Public URL of the console, in the links in emails (reset, computer page). Set it only if the console is reached under another URL (other port, proxy in front of Caddy). If neither it nor `TIAI_SERVER_NAME` is known, no reset email is sent |
-| `ENROLLMENT_SECRET` | `changeme-enrollment-secret` | Shared enrollment secret; only allows a computer to register — 16 characters minimum outside `local` |
-| `ENROLLMENT_SECRET_PREVIOUS` | *(empty)* | Former secret, still accepted during a rotation (see "Enrollment: approval and secret rotation") |
+| `CONSOLE_BASE_URL` | `https://<TIAI_SERVER_NAME>` | Public URL of the console, in the links in e-mails (reset, computer page). Set it only if the console is reached under another URL (other port, proxy in front of Caddy). If neither it nor `TIAI_SERVER_NAME` is known, no reset e-mail is sent |
+| `ENROLLMENT_SECRET` | `changeme-enrollment-secret` | Shared enrolment secret; only allows a computer to register — 16 characters minimum outside `local` |
+| `ENROLLMENT_SECRET_PREVIOUS` | *(empty)* | Former secret, still accepted during a rotation (see "Enrolment: approval and secret rotation") |
 | `ENROLLMENT_REENROLL_REQUIRES_APPROVAL` | `true` | An already enrolled computer that asks for a token again waits for an administrator's approval |
 | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | Locking of an account after N failed sign-ins less than this duration apart, for this duration (see *Account lockout*). A successful sign-in or a password reset lifts it |
 | `LOGIN_SIEGE_ADDRESSES` / `LOGIN_KNOWN_ADDRESS_DAYS` | `10` / `30` | During a lock, as soon as this number of distinct addresses (2 to 1,000) have failed on the account within `LOGIN_LOCKOUT_MINUTES` (under the slow-attempts lock: since the start of its window), only the addresses that have opened this account within this number of days (1 to 365) are still allowed (see *Account lockout*) |
 | `LOGIN_SLOW_MAX_FAILED_ATTEMPTS` / `LOGIN_SLOW_WINDOW_HOURS` | `20` / `24` | Slow attempts: this number of failures (above `LOGIN_MAX_FAILED_ATTEMPTS`, up to 1,000), even spread out, within this number of hours (1 to 168, longer than `LOGIN_LOCKOUT_MINUTES`) from the first one locks the account for that same number of hours: this lock closes the account to the addresses that failed during that window, and a successful sign-in does not lift it (see *Account lockout*). **When not set**, they follow the fast lock they must exceed: 20 failures, or four times `LOGIN_MAX_FAILED_ATTEMPTS` if that is more; 24 hours, or twice `LOGIN_LOCKOUT_MINUTES` if that is more — a `.env` that only sets the fast lock therefore always starts. The backend only **refuses to start** on a value written here that contradicts the other, naming both |
-| `RATE_LIMIT_ENABLED` | `true` | Per-address rate limiting (sign-in, "forgotten password", enrollment, test email). At `false`, it is switched off, and with it the per-computer heartbeat cap and the limit on password changes — **not** account lockout, nor the five attempts at the current password per session (counted in the database), nor the software quotas. An emergency exit, not a setting: reserved for a deployment where all operators arrive from the same address (VPN, proxy) |
+| `RATE_LIMIT_ENABLED` | `true` | Per-address rate limiting (sign-in, "forgotten password", enrolment, test e-mail). At `false`, it is switched off, and with it the per-computer heartbeat cap and the limit on password changes — **not** account lockout, nor the five attempts at the current password per session (counted in the database), nor the software quotas. An emergency exit, not a setting: reserved for a deployment where all operators arrive from the same address (VPN, proxy) |
 | `AGENT_HEARTBEAT_MAX_PER_MINUTE` | `12` | Heartbeats accepted per computer per minute (2 to 600); beyond that, 429. The agent sends one every `heartbeat_interval_seconds` (60 s by default), plus one at restart: raise this limit if the interval is lowered below 10 s |
-| `SOFTWARE_NEW_ENTRIES_PER_DAY` | `2000` | New software a computer can add to the catalog per 24 h (100 to 1,000,000); software already known does not count. A list cut short by this quota is flagged on the computer's page ("Partial list"), and the server asks the agent for the inventory again as soon as the budget allows (agents from v1.2.1; an older agent completes it at its next restart or the next change in its inventory). Below 2,000 (the most an inventory carries), a computer's first inventory on an empty catalog is therefore partial at first |
-| `SOFTWARE_NEW_ENTRIES_PER_DAY_FLEET` | `50000` | New software that **all computers together** can add to the catalog per 24 h (1,000 to 10,000,000). Same rule: software already known does not count, and a list cut short is flagged then asked for again. Both budgets are counted in PostgreSQL: they apply to all the API processes together and a restart does not reset them; what a failed heartbeat had reserved is given back. The reservation goes through a separate connection (see `POSTGRES_POOL_SIZE`): if it does not succeed within a few seconds — connection refused (`max_connections` reached) or not answering, budget lock held by a frozen process — the heartbeat still answers, nothing is granted and the list is cut as if the budget were exhausted ("Partial list", then asked for again). The backend log says so with a `budgets unreachable` line (one at the start, then at most one every ten minutes while it lasts) |
+| `SOFTWARE_NEW_ENTRIES_PER_DAY` | `2000` | New software a computer can add to the catalogue per 24 h (100 to 1,000,000); software already known does not count. A list cut short by this quota is flagged on the computer's page ("Partial list"), and the server asks the agent for the inventory again as soon as the budget allows (agents from v1.2.1; an older agent completes it at its next restart or the next change in its inventory). Below 2,000 (the most an inventory carries), a computer's first inventory on an empty catalogue is therefore partial at first |
+| `SOFTWARE_NEW_ENTRIES_PER_DAY_FLEET` | `50000` | New software that **all computers together** can add to the catalogue per 24 h (1,000 to 10,000,000). Same rule: software already known does not count, and a list cut short is flagged then asked for again. Both budgets are counted in PostgreSQL: they apply to all the API processes together and a restart does not reset them; what a failed heartbeat had reserved is given back. The reservation goes through a separate connection (see `POSTGRES_POOL_SIZE`): if it does not succeed within a few seconds — connection refused (`max_connections` reached) or not answering, budget lock held by a frozen process — the heartbeat still answers, nothing is granted and the list is cut as if the budget were exhausted ("Partial list", then asked for again). The backend log says so with a `budgets unreachable` line (one at the start, then at most one every ten minutes while it lasts) |
 | `AGENT_TOKEN_ROTATE_DAYS` | `30` | Age, in days (0 to 3650), beyond which a computer's token is renewed at its next heartbeat — only for an agent that can store the new one; an older agent keeps its own. `0` = never. See "Agent token rotation" below |
 | `BACKEND_CORS_ORIGINS` | *(empty)* | Allowed origins, separated by commas. Unnecessary with the Compose stack (console and API under the same origin): only for the Quasar dev server |
 | `TRUSTED_PROXIES` | *(empty)* | Networks (CIDR, separated by commas) whose `X-Forwarded-For` header is trusted, in addition to loopback and `TRUSTED_PROXY_HOSTS`. All the lines of the header are then read end to end, in order, and the address kept is the rightmost entry that is not itself a trusted proxy; each entry is read as an address (port and brackets removed), and an unreadable entry falls back to the connection's address. For any other peer, the header is ignored and the client's address — rate limiting, audit log — is that of the connection. Set it only if a proxy other than the stack's Caddy reaches the backend directly, and **list only the proxies there**: a wide range (the whole local network) lets a client located in it choose the address it appears under, or brings every client down to the proxy's address. The backend **refuses to start** on an entry wider than a `/24` (IPv4) or a `/64` (IPv6), naming it, unless `TRUSTED_PROXIES_ALLOW_WIDE=true` |
@@ -348,9 +348,9 @@ It is never committed.
 | `TRUSTED_PROXY_HOSTS` | `caddy` | Host names whose `X-Forwarded-For` header is trusted, separated by commas, resolved in the Compose network (at most once a minute). A name that does not resolve (outside Docker) grants nothing. The default designates the stack's Caddy service |
 | `EXPOSE_OPENAPI` | `false` | Serves the OpenAPI schema (`/api/v1/openapi.json`) and its `/docs` and `/redoc` pages outside `ENVIRONMENT=local`, where they always are. Behind Caddy, only `/api/*` reaches the backend: only the JSON schema becomes reachable, the pages are only reachable on the dev override's direct port. The schema describes every route and every field: leave at `false` in production |
 | `POSTGRES_SERVER` / `POSTGRES_PORT` | `db` / `5432` | Forced by the compose file |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `tiai` / — / `tiai` | Administration account (superuser): volume initialization, backups |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `tiai` / — / `tiai` | Administration account (superuser): volume initialisation, backups |
 | `POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD` | `tiai_app` / — | Application role of the backend and the worker, without superuser (see § "PostgreSQL application role"). The compose file passes them to the backend as `POSTGRES_USER` / `POSTGRES_PASSWORD` |
-| `POSTGRES_POOL_SIZE` / `POSTGRES_MAX_OVERFLOW` / `POSTGRES_POOL_TIMEOUT` | `20` / `10` / `30` | Async pool, the same setting for the backend and the worker: each process keeps up to `POOL_SIZE` + `MAX_OVERFLOW` connections (30). The backend also opens some **outside the pool**, for the duration of a reservation, for each heartbeat in progress that adds software to the catalog (`SOFTWARE_NEW_ENTRIES_PER_DAY*` budgets): at worst as many as its pool, i.e. 2 × (`POOL_SIZE` + `MAX_OVERFLOW`) = 60 connections per API process. PostgreSQL's `max_connections` (100 by default, 3 of them reserved for the superuser) must cover this total — 60 for the API + 30 for the worker = 90 with the default values — plus backups and administration sessions; with several API processes, or a larger pool, raise `max_connections` accordingly (or reduce the pool). A reservation that does not get its connection does not make the heartbeat fail: see `SOFTWARE_NEW_ENTRIES_PER_DAY_FLEET` |
+| `POSTGRES_POOL_SIZE` / `POSTGRES_MAX_OVERFLOW` / `POSTGRES_POOL_TIMEOUT` | `20` / `10` / `30` | Async pool, the same setting for the backend and the worker: each process keeps up to `POOL_SIZE` + `MAX_OVERFLOW` connections (30). The backend also opens some **outside the pool**, for the duration of a reservation, for each heartbeat in progress that adds software to the catalogue (`SOFTWARE_NEW_ENTRIES_PER_DAY*` budgets): at worst as many as its pool, i.e. 2 × (`POOL_SIZE` + `MAX_OVERFLOW`) = 60 connections per API process. PostgreSQL's `max_connections` (100 by default, 3 of them reserved for the superuser) must cover this total — 60 for the API + 30 for the worker = 90 with the default values — plus backups and administration sessions; with several API processes, or a larger pool, raise `max_connections` accordingly (or reduce the pool). A reservation that does not get its connection does not make the heartbeat fail: see `SOFTWARE_NEW_ENTRIES_PER_DAY_FLEET` |
 | `SIGNATURE_MAX_AGE_DAYS` | `3` | "Signatures up to date" threshold, in days. **Initial value only**: can be changed in Settings, without a restart; a change is applied immediately to the whole fleet, computers that are off included |
 | `INACTIVE_AFTER_DAYS` | `30` | "Inactive computer" threshold, in days without contact. **Initial value only**: can be changed in Settings, without a restart |
 | `LOW_DISK_FREE_PERCENT` | `10` | "Disk almost full" threshold: percentage of free space on the system volume. **Initial value only**: can be changed in Settings, without a restart |
@@ -372,7 +372,7 @@ It is never committed.
 | `ALERT_WARRANTY_DAYS` | `30` | "Warranty ending soon" alert: this number of days before the end of warranty entered on a computer's asset record (1 to 365). Initial value, can be changed in Settings |
 | `ALERT_RETENTION_DAYS` | `400` | Retention of **resolved** alerts, purged every morning by the worker. An open alert is never purged |
 | `COMPLIANCE_PATCH_GRACE_DAYS` | `14` | Computer compliance: a **critical or important** Windows update pending for more than this number of days (0 to 365) fails the "patches" check. Prevents a Patch Tuesday from turning the whole fleet red. **Initial value only**, can be changed in Settings, like the list of accepted local administrators |
-| `LICENSE_EXPIRY_DAYS` | `60` | Software licenses: a license is flagged "Ending soon" this number of days (1 to 365) before its expiry, on the Software page, on the dashboard and in the daily summary. **Initial value only**, can be changed in Settings |
+| `LICENSE_EXPIRY_DAYS` | `60` | Software licences: a licence is flagged "Ending soon" this number of days (1 to 365) before its expiry, on the Software page, on the dashboard and in the daily summary. **Initial value only**, can be changed in Settings |
 | `CONSOLE_TIMEZONE` | `Pacific/Tahiti` | Time zone (IANA name) in which the console **schedules**: "Wednesday at 6 pm" is 6 pm in this time zone, not UTC. Blackout windows are read in it too. **Initial value only**: can be changed in Settings, without a restart |
 | `SCHEDULE_COMMAND_TTL_MINUTES` | `180` | Default waiting time of a command created by a schedule (10 to 1,440 min): a computer that has been woken takes a few minutes to contact the server. Adjustable per schedule |
 | `REPORTS_ENABLED` | `false` | The QR code on a computer's label opens, for whoever scans it **without an account**, a report form (category, text, optional contact). Disabled by default: it is the first unauthenticated entry point that is not the agent; rate-limited per address and per label, it returns nothing about the computer. Only reachable from the school's network if the console is. The contact left is personal data, to be entered in the record of processing activities. The limits are counted **per address** (10 submissions and 60 form reads per hour): if the console is behind a proxy, it must be listed in `TRUSTED_PROXIES` / `TRUSTED_PROXY_HOSTS`, otherwise the whole school shares a single address and a single quota; the sender's address is kept in the audit log (`AUDIT_RETENTION_DAYS`), to be entered in the record too. **Initial value only**: can be changed in Settings |
@@ -421,7 +421,7 @@ closure recorded in the audit log (`auth.session_revoked`).
 
 **When upgrading to this version**, tokens issued previously do not carry
 a session and are refused: each operator signs in again once. The same
-migration (`0024`) makes email addresses **case-insensitive** — they
+migration (`0024`) makes e-mail addresses **case-insensitive** — they
 are converted to lowercase — and **stops without changing anything** if two
 accounts differ only by the case of their address, naming them: rename
 or delete one of the two (Users page of the previous version, or in the
@@ -493,7 +493,7 @@ Three limits to be aware of:
   computer becomes a never-seen address again). Under the slow-attempts lock,
   the account's link cap (`PASSWORD_RESET_ACCOUNT_MAX_LIVE_LINKS`) does not
   apply: a third party who keeps it full does not close this way out, at the
-  cost of more possible emails in the holder's mailbox (at most
+  cost of more possible e-mails in the holder's mailbox (at most
   `PASSWORD_RESET_MAX_LIVE_LINKS` per requesting address). A session already
   open is not affected.
 - During a lock, **an address that fails is excluded like the others**,
@@ -522,7 +522,7 @@ Authenticator, Google Authenticator, FreeOTP, Aegis…), a first code to
 confirm, then **ten recovery codes** shown only once, to be printed.
 A group can **require** it ("Two-step verification required" checkbox on
 the Groups page): a member who does not have it yet only gets an
-enrollment session, which only gives access to "My account" until they have
+enrolment session, which only gives access to "My account" until they have
 turned it on.
 
 - The sign-in response only says a code is expected **after** a correct
@@ -557,7 +557,7 @@ password always remains possible.
 1. **App registration** in Entra ID (Microsoft Entra, "App
    registrations", "New registration"): accounts in this directory only;
    redirect URI of type **Web** equal to `OIDC_REDIRECT_URI`, i.e.
-   `https://<serveur>/api/v1/auth/oidc/callback` (`<serveur>` = your server).
+   `https://<server>/api/v1/auth/oidc/callback`.
 2. **Certificates & secrets**: a client secret → `OIDC_CLIENT_SECRET` (note
    its expiry date: an expired secret cuts off directory sign-in, not
    password sign-in).
@@ -594,7 +594,7 @@ and "Webhooks: manage" permissions, administrators by default, with "Settings:
 view" to reach the page, and an account not confined to some places: the
 events concern the whole fleet). A webhook sends the chosen events to an address:
 threat detected (recent: the Defender history
-reported by a first inventory is not one, as for email),
+reported by a first inventory is not one, as for e-mail),
 alert opened or resolved, check requested or closed, command failed
 (computer's verdict, or command left unanswered; not the commands the
 server closes itself after an operator action: merging computers, package
@@ -617,21 +617,19 @@ is not read: only its status code counts. Disabling a webhook abandons its pendi
 deliveries. The "Send a test" button immediately sends a `test` event.
 
 Each delivery carries `X-Tiai-Event`, `X-Tiai-Delivery` (identifier, to be used
-to ignore a duplicate) and `X-Tiai-Signature: t=<horodatage>,v1=<signature>`,
-where the signature is the HMAC-SHA256, in hexadecimal, of `<horodatage>.<corps>`
-(timestamp and body)
-with the webhook's secret (shown at creation and renewal
+to ignore a duplicate) and `X-Tiai-Signature: t=<timestamp>,v1=<signature>`,
+where the signature is the HMAC-SHA256, in hexadecimal, of `<timestamp>.<body>` with the webhook's secret (shown at creation and renewal
 only). The recipient recomputes the signature and refuses a timestamp
 that is too old (five minutes, for example):
 
 ```python
 import hashlib, hmac, time
 
-def verifie(secret: str, entete: str, corps: bytes) -> bool:
-    parts = dict(p.split("=", 1) for p in entete.split(","))
-    attendu = hmac.new(secret.encode(), parts["t"].encode() + b"." + corps,
+def verify(secret: str, header: str, body: bytes) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    expected = hmac.new(secret.encode(), parts["t"].encode() + b"." + body,
                        hashlib.sha256).hexdigest()
-    return (hmac.compare_digest(attendu, parts["v1"])
+    return (hmac.compare_digest(expected, parts["v1"])
             and abs(time.time() - int(parts["t"])) < 300)
 ```
 
@@ -678,7 +676,7 @@ has grown between the request and the approval makes the approval fail ("The
 schedule targets more computers than the request did") and suspends the
 schedule: the approver never approves more computers than the ones the
 request showed them. The accounts
-able to approve receive an email (unless their preference is "nothing"); a
+able to approve receive an e-mail (unless their preference is "nothing"); a
 webhook can subscribe to `approval.requested`.
 
 When turned on from Settings, approval **does not turn on** with fewer than two
@@ -720,10 +718,10 @@ password, and a code if it has two-factor authentication; a
 directory account must have signed in less than ten minutes ago. A stolen session
 therefore cannot give itself access that survives the account being taken back. A
 `tiai_pat_…` token lets a script call the API, in the
-`Authorization: Bearer <jeton>` header (`<jeton>` = the token):
+`Authorization: Bearer <token>` header:
 
 ```bash
-curl -H "Authorization: Bearer tiai_pat_…" https://<serveur>/api/v1/machines
+curl -H "Authorization: Bearer tiai_pat_…" https://<server>/api/v1/machines
 ```
 
 It acts with the permissions and scope of its account **at the time of the call**;
@@ -731,7 +729,7 @@ It acts with the permissions and scope of its account **at the time of the call*
 (1 to 365 days, 90 by default); it never reaches the account itself (password,
 sessions, second factor, tokens, directory — only `GET /auth/me` answers,
 so that a script knows on whose behalf it is acting), neither from "My account" nor
-from the accounts page (`/users/<son propre id>` — its own id: address, password,
+from the accounts page (`/users/<own id>`: address, password,
 groups, disabling). An account one of whose groups requires two-factor
 authentication and which has not turned it on has no token access until
 it has done so. It is shown only once;
@@ -783,7 +781,7 @@ the variables below only describe where the packet goes.
 | `WOL_SUBNET_PREFIXLEN` | `24` | **Fallback only.** The netmask normally comes from the computer itself: its agent reads it from the network adapter and reports it along with the address, which is the only correct source on a fleet where /16 and /24 networks coexist. This setting only applies to computers whose agent predates that report, or whose adapter did not expose a netmask |
 | `WOL_BROADCAST_ADDRESSES` | *(empty)* | Explicit broadcast addresses, comma-separated. When set, they **replace** the derived address and are used for *all* computers — the answer for a server that must reach segments where it has no address, and the only way to wake a computer that has never reported an IP |
 | `WOL_ALLOWED_NETWORKS` | *(empty)* | Networks (CIDR, comma-separated) to which the server agrees to broadcast a wake derived from a computer's address. Empty: the RFC 1918 private ranges (10/8, 172.16/12, 192.168/16), and only those. When set, the list **replaces** those ranges, it does not add to them: put back the fleet's ranges that must remain reachable. An entry that is not a readable IPv4 network is rejected when the backend starts, which names it. The derived subnet (reported address and netmask) must fit entirely within one of these networks; otherwise the default prefix is tried, otherwise the computer has no destination. A netmask outside /16 to /30 is not used |
-| `WOL_PORT` | `9` | UDP port of the magic packet. Irrelevant to the hardware (the adapter recognizes the pattern anywhere in the frame); it only matters for a firewall along the path |
+| `WOL_PORT` | `9` | UDP port of the magic packet. Irrelevant to the hardware (the adapter recognises the pattern anywhere in the frame); it only matters for a firewall along the path |
 | `WOL_PACKET_COUNT` | `3` | Number of copies sent. A UDP broadcast acknowledges nothing and is lost silently; three copies cost three datagrams |
 | `WOL_RELAY_ENABLED` | `false` | **Remote server.** When `true`, the server no longer sends anything itself: it hands the wake to the first powered-on computer in the **same location** as the target (failing a location, in the same domain) that contacts it, and it is that computer's agent that broadcasts the magic packet on its own subnets. See point 4 of the "Waking computers" section |
 | `WOL_RELAY_TTL_MINUTES` | `10` | Time a relay computer has to pick up a pending wake; after that, it expires. Short on purpose: a wake relayed an hour later meets a computer someone has already switched back on by hand |
@@ -792,9 +790,9 @@ the variables below only describe where the packet goes.
 | `WOL_RELAY_MIN_AGENT_VERSION` | `1.0.0` | Minimum agent version of a relay computer: an older agent, which would hold on to the wake without knowing how to send it, gets none. Compared field by field (`1.10.0` > `1.9.0`), a pre-release (`1.0.0-dev.…`) ranking below the version it precedes. A computer that reports no version, or an unreadable one (`dev`), **does not relay** either: nothing says its agent knows the command |
 | `WOL_RELAY_CLAIM_TIMEOUT_SECONDS` | `180` | A wake picked up by a relay that returns no verdict within this time goes back into the queue, for another computer to pick up |
 
-### Email alerts and account emails
+### E-mail alerts and account e-mails
 
-Optional. Sending email is used for monitoring notifications and for the
+Optional. Sending e-mail is used for monitoring notifications and for the
 password reset link. With no provider configured, the "forgot password" flow
 does nothing: an administrator then has to reset the password from the
 console.
@@ -853,15 +851,15 @@ Users page. Four cadences:
 
 | Cadence | What is sent |
 |---|---|
-| No email | nothing (account emails, such as the password reset, still arrive) |
-| Immediate alert for every threat | an email as soon as a computer reports a **newly** detected threat |
-| Daily summary, only when there is something new | an email on days when there is something to handle: active threat, critical or important update pending, computer to check |
-| Daily summary, every day *(default)* | an email every morning, even with no incident: fleet status, stale antivirus, computers to update |
+| No e-mail | nothing (account e-mails, such as the password reset, still arrive) |
+| Immediate alert for every threat | an e-mail as soon as a computer reports a **newly** detected threat |
+| Daily summary, only when there is something new | an e-mail on days when there is something to handle: active threat, critical or important update pending, computer to check |
+| Daily summary, every day *(default)* | an e-mail every morning, even with no incident: fleet status, stale antivirus, computers to update |
 
-Each email is first a row in the `email_outbox` table, written in the same
+Each e-mail is first a row in the `email_outbox` table, written in the same
 transaction as what triggers it — detection, summary, reset link — and then
 sent by the worker, with spaced-out retries on failure. An outage of the
-provider or of the outbound proxy therefore delays an email instead of losing
+provider or of the outbound proxy therefore delays an e-mail instead of losing
 it, and never makes a computer's report fail.
 
 There is **no recipient list in the configuration**: mail only goes to console
@@ -873,25 +871,25 @@ changed from the console.
 | Variable | Default | Purpose |
 |---|---|---|
 | `EMAIL_PROVIDER` | `mailgun` | `mailgun` or `smtp`: the channel mail goes out through. **Initial value** of this variable and the following ones, up to `SMTP_TIMEOUT_SECONDS` (except `MAILGUN_TIMEOUT_SECONDS` and `MAILGUN_PROXY_URL`): the console can override them |
-| `DEFAULT_LANGUAGE` | `fr` | Language of the emails of an account that has not chosen its own in "My account" (the test email goes out in the language of the administrator who sends it, otherwise in this one): `fr` or `en`. Exports follow the console's language. The console follows the account's choice, otherwise the browser's language |
-| `EMAIL_FROM_EMAIL` / `EMAIL_FROM_NAME` | — / `Tia'i` | Sender, shared by both channels. With an authenticated SMTP account, the address must usually be the account's own or an authorized alias. `MAILGUN_FROM_EMAIL` / `MAILGUN_FROM_NAME` are still accepted as a fallback |
+| `DEFAULT_LANGUAGE` | `fr` | Language of the e-mails of an account that has not chosen its own in "My account" (the test e-mail goes out in the language of the administrator who sends it, otherwise in this one): `fr` or `en`. Exports follow the console's language. The console follows the account's choice, otherwise the browser's language |
+| `EMAIL_FROM_EMAIL` / `EMAIL_FROM_NAME` | — / `Tia'i` | Sender, shared by both channels. With an authenticated SMTP account, the address must usually be the account's own or an authorised alias. `MAILGUN_FROM_EMAIL` / `MAILGUN_FROM_NAME` are still accepted as a fallback |
 | `MAILGUN_API_BASE_URL` | `https://api.mailgun.net/v3` | |
-| `MAILGUN_DOMAIN` / `MAILGUN_API_KEY` | — | Empty = no email is sent with `EMAIL_PROVIDER=mailgun` |
+| `MAILGUN_DOMAIN` / `MAILGUN_API_KEY` | — | Empty = no e-mail is sent with `EMAIL_PROVIDER=mailgun` |
 | `MAILGUN_TIMEOUT_SECONDS` | `10` | |
 | `MAILGUN_PROXY_URL` | — | Outbound HTTP proxy for the Mailgun client only (e.g. `http://10.0.0.1:3128`), useful behind a school's proxy. Deliberately separate from `HTTP_PROXY`/`HTTPS_PROXY`, which every process would honor — Caddy included |
-| `SMTP_HOST` / `SMTP_PORT` | — / `587` | SMTP server. Empty host = no email is sent with `EMAIL_PROVIDER=smtp` |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | SMTP server. Empty host = no e-mail is sent with `EMAIL_PROVIDER=smtp` |
 | `SMTP_SECURITY` | `starttls` | `starttls` (plain connection then encrypted, port 587 — the general case), `tls` (implicit TLS, port 465) or `none` (plain text, for an internal relay on port 25 that authenticates by source address) |
 | `SMTP_USER` / `SMTP_PASSWORD` | — | Credentials, if the server requires them. Empty = no authentication |
 | `SMTP_VERIFY_TLS` | `true` | Verification of the server's certificate: the chain must lead to a CA known to the container, and the certificate must carry the server's name. A "home-made" internal CA (`openssl req -x509`, without a key usage extension) is accepted as in v1.2.0: the strict reading of RFC 5280, which Python applies by default since 3.13, is not required of the SMTP server. Set to `false` only for an internal relay whose certificate cannot be verified from the container (self-signed, private CA not mounted) |
 | `SMTP_TIMEOUT_SECONDS` | `10` | |
-| `MAINTENANCE_REMINDER_WEEKDAY` | `0` | Day of the weekly report, at `DIGEST_HOUR_UTC`: `0` = Monday … `6` = Sunday. It only goes to the owners of an overdue or due maintenance; an account set to "No email" receives nothing. **Initial value only**: can be changed in Settings, without a restart |
+| `MAINTENANCE_REMINDER_WEEKDAY` | `0` | Day of the weekly report, at `DIGEST_HOUR_UTC`: `0` = Monday … `6` = Sunday. It only goes to the owners of an overdue or due maintenance; an account set to "No e-mail" receives nothing. **Initial value only**: can be changed in Settings, without a restart |
 | `DIGEST_HOUR_UTC` | `18` | UTC hour of the daily summary. The target fleet is at UTC-10, where 18:00 UTC = 08:00 local time. **Initial value only**: can be changed in Settings, without a restart |
-| `THREAT_ALERT_MAX_AGE_HOURS` | `24` | An older detection does not trigger an immediate alert: a computer that enrolls reports its whole Defender history at once |
-| `NOTIFICATION_MAX_ITEMS` | `10` | Computers listed in detail in an email before "… and N others" |
-| `EMAIL_MAX_ATTEMPTS` | `20` | Send attempts before an email is abandoned (delay doubled from 1 min to 1 h between each, i.e. ≈ 14 h — enough to ride out a night-long proxy outage) |
+| `THREAT_ALERT_MAX_AGE_HOURS` | `24` | An older detection does not trigger an immediate alert: a computer that enrols reports its whole Defender history at once |
+| `NOTIFICATION_MAX_ITEMS` | `10` | Computers listed in detail in an e-mail before "… and N others" |
+| `EMAIL_MAX_ATTEMPTS` | `20` | Send attempts before an e-mail is abandoned (delay doubled from 1 min to 1 h between each, i.e. ≈ 14 h — enough to ride out a night-long proxy outage) |
 | `EMAIL_OUTBOX_RETENTION_DAYS` | `30` | How long settled rows (sent or abandoned) of `email_outbox` are kept, for reference |
 
-Links in emails (a computer's page, your tasks) point to `CONSOLE_BASE_URL`,
+Links in e-mails (a computer's page, your tasks) point to `CONSOLE_BASE_URL`,
 so by default to `https://<TIAI_SERVER_NAME>`.
 
 ### Without Docker
@@ -907,7 +905,7 @@ so by default to `https://<TIAI_SERVER_NAME>`.
 
 The backend and the worker connect with a **non-superuser** role that owns
 only Tia'i's tables (`POSTGRES_APP_USER`, `tiai_app` by default). The image's
-`POSTGRES_USER` account, a superuser, is now only used for initialization and
+`POSTGRES_USER` account, a superuser, is now only used for initialisation and
 backups. A superuser can read and write any file on the database server and
 run a program there: an SQL injection or a compromised dependency on the
 backend side would amount to control of the database host. Outside
@@ -916,7 +914,7 @@ find themselves running as superuser.
 
 **New installation**: set `POSTGRES_APP_PASSWORD` in the `.env`; the
 [deploy/db/app-role.sh](deploy/db/app-role.sh) script creates the role when
-the volume is first initialized.
+the volume is first initialised.
 
 **Existing database** (brought up from a version without this role), once only:
 
@@ -981,7 +979,7 @@ up separately, or keep the original installers so they can be uploaded again.
 
 A line of a computer's log (an intervention entered, a maintenance line, the
 closing of a check) can carry photos and PDFs: JPEG, PNG, WebP and PDF only,
-recognized **by their content** (SVG, HTML, GIF, HEIC and everything else are
+recognised **by their content** (SVG, HTML, GIF, HEIC and everything else are
 rejected), ten at most per line. The server never alters them and always
 serves them as downloads (`Content-Disposition: attachment`, `nosniff`, CSP
 `sandbox`). The console redraws JPEG and WebP photos before uploading, which
@@ -1012,7 +1010,7 @@ Unlike packages, **attachments are backed up**: a photo of a fault cannot be
 rebuilt (§ "Backups and restore").
 
 In the console, attachments are added in the dialog of a log line (the
-computer's page, "Interventions" tab; intervention permissions:
+computer's page, "History" tab; intervention permissions:
 `intervention:read` to view and download, `intervention:write` to add and
 delete). A JPEG or WebP photo is always redrawn before uploading (2,560 px
 per side at most, JPEG 0.85), which strips its EXIF; a PNG is redrawn if it
@@ -1032,16 +1030,16 @@ and lets you remove those for models that no longer have any computer.
 ## Backups and restore
 
 All of Tia'i's memory — computers, threat history, commands (who restarted
-what), console accounts, email queue — lives in a single PostgreSQL volume.
+what), console accounts, e-mail queue — lives in a single PostgreSQL volume.
 The compose file's `db-backup` service backs it up **with nothing to
 configure**: one dump each time the service starts (first launch, server
 restart), then one every 24 h, in `pg_dump`'s custom format (`-Fc`,
 compressed), in `deploy/backups/` on the host. Retention is
 `BACKUP_KEEP_DAYS` days (default 14) and purging only happens after a
 successful dump: a broken database never makes existing backups disappear.
-Only the daily dumps (`tiai-AAAAMMJJ-HHMMSS.dump`, or encrypted
+Only the daily dumps (`tiai-YYYYMMDD-HHMMSS.dump`, or encrypted
 `.dump.age`) are purged: a manual dump under another name
-(`tiai-avant-operation.dump`, below) or stored in a subfolder is
+(`tiai-before-operation.dump`, below) or stored in a subfolder is
 never deleted.
 
 The service runs on an image built by Compose from
@@ -1057,7 +1055,7 @@ it.
 outbound filtering): the build fails, and with it the whole
 `docker compose up` — the old containers keep running, nothing is updated.
 The image is then built elsewhere and loaded onto the server, under the name
-Compose gives it: `deploy-db-backup` (`<projet>-db-backup`; the project is the
+Compose gives it: `deploy-db-backup` (`<project>-db-backup`; the project is the
 folder name, unless `COMPOSE_PROJECT_NAME` or `-p` is set —
 `docker compose config --images` displays it).
 
@@ -1139,7 +1137,7 @@ Optional, and recommended as soon as dumps leave the machine. With
 `BACKUP_ENCRYPT_RECIPIENT`, each dump is encrypted **for an `age` public
 key** as it is written: `pg_dump` writes into a pipe, `age` encrypts, and no
 unencrypted byte touches the disk. The file is named
-`tiai-AAAAMMJJ-HHMMSS.dump.age`. The server only has the public key, which can
+`tiai-YYYYMMDD-HHMMSS.dump.age`. The server only has the public key, which can
 encrypt but not decrypt: a stolen server, a recovered disk, an intercepted
 off-site copy yield nothing. The private key stays elsewhere, and is only used
 to restore.
@@ -1155,8 +1153,8 @@ computer). `age` is installed with `apt install age`, `brew install age`,
 [releases](https://github.com/FiloSottile/age/releases):
 
 ```bash
-age-keygen -o tiai-sauvegardes.key           # prints "Public key: age1…"
-age-keygen -o tiai-sauvegardes-secours.key   # a second one, for the safe
+age-keygen -o tiai-backups.key           # prints "Public key: age1…"
+age-keygen -o tiai-backups-secours.key   # a second one, for the safe
 ```
 
 Each `.key` file contains a private key (`AGE-SECRET-KEY-1…`, one line)
@@ -1196,9 +1194,9 @@ preferably on the off-site copy: `age` authenticates the content, and a
 truncated or altered file is rejected.
 
 ```bash
-age -d -i tiai-sauvegardes.key tiai-AAAAMMJJ-HHMMSS.dump.age > /dev/null && echo intègre
+age -d -i tiai-backups.key tiai-YYYYMMDD-HHMMSS.dump.age > /dev/null && echo intact
 # with the PostgreSQL tools on this computer, the list of objects in the dump:
-age -d -i tiai-sauvegardes.key tiai-AAAAMMJJ-HHMMSS.dump.age | pg_restore -l | head
+age -d -i tiai-backups.key tiai-YYYYMMDD-HHMMSS.dump.age | pg_restore -l | head
 ```
 
 To go back to unencrypted dumps: empty `BACKUP_ENCRYPT_RECIPIENT`, then
@@ -1229,7 +1227,7 @@ docker compose exec db-backup sh -c \
      -c "CREATE SCHEMA public AUTHORIZATION \"$POSTGRES_APP_USER\"" &&
    pg_restore -h db -U "$POSTGRES_USER" \
    -d "$POSTGRES_DB" --clean --if-exists --no-owner --role="$POSTGRES_APP_USER" \
-   /backups/tiai-AAAAMMJJ-HHMMSS.dump'
+   /backups/tiai-YYYYMMDD-HHMMSS.dump'
 docker compose start backend worker
 ```
 
@@ -1239,33 +1237,33 @@ go back to the superuser and the backend could no longer write to them.
 
 **Encrypted dump.** Decrypt it in the container, with the private key passed
 on standard input — pasted into the terminal followed by Enter and Ctrl-D, or
-redirected (`… < tiai-sauvegardes.key`, through `ssh` from the computer that
+redirected (`… < tiai-backups.key`, through `ssh` from the computer that
 holds it): it is never written on the server. Then restore the resulting file
 with the command above, and delete it: it is an unencrypted dump, and no purge
 will remove it.
 
 ```bash
 docker compose exec -T db-backup sh -c 'umask 077 && age -d -i - \
-   -o /backups/restauration-en-clair.dump /backups/tiai-AAAAMMJJ-HHMMSS.dump.age'
-# … pg_restore of /backups/restauration-en-clair.dump (command above) …
-docker compose exec db-backup rm /backups/restauration-en-clair.dump
+   -o /backups/restore-cleartext.dump /backups/tiai-YYYYMMDD-HHMMSS.dump.age'
+# … pg_restore of /backups/restore-cleartext.dump (command above) …
+docker compose exec db-backup rm /backups/restore-cleartext.dump
 ```
 
 On a server rebuilt from scratch: first put the off-site copy of the
 `.dump.age` in `deploy/backups/`, its copy of the attachments in
-**`deploy/backups/attachments-a-restaurer/`** (not in
+**`deploy/backups/attachments-to-restore/`** (not in
 `backups/attachments/`), and the original `.env` (its
 `BACKUP_ENCRYPT_RECIPIENT` included). `db-backup` never touches
-`attachments-a-restaurer/`; in `backups/attachments/`, copies dated more than
+`attachments-to-restore/`; in `backups/attachments/`, copies dated more than
 `BACKUP_KEEP_DAYS` days ago would be purged as soon as a new database, which
 does not reference any attachment yet, answers. "Putting the attachments
-back" (below) then reads `attachments-a-restaurer/`; delete it by hand once
+back" (below) then reads `attachments-to-restore/`; delete it by hand once
 the photos have been checked in the console — the following runs will have
 copied the volume again into `backups/attachments/`.
 
 > **Rename the dump you put in place before starting the stack** (unencrypted
 > or encrypted):
-> `mv backups/tiai-AAAAMMJJ-HHMMSS.dump.age backups/tiai-a-restaurer.dump.age`.
+> `mv backups/tiai-YYYYMMDD-HHMMSS.dump.age backups/tiai-a-restaurer.dump.age`.
 > Under its daily dump name, a copy that has kept its date and is more than
 > `BACKUP_KEEP_DAYS` days old is **purged** by `db-backup` as soon as its first
 > dump succeeds — that of the still-empty database, a few seconds after
@@ -1275,21 +1273,21 @@ copied the volume again into `backups/attachments/`.
 **Putting the attachments back.** Restoring the database without the files
 leaves rows that answer "File missing from the server"
 (`attachment.file_missing`), nothing more. To put them back into the volume,
-with `backend` stopped, use the `<projet>-db-backup` image (it has `sh` and
+with `backend` stopped, use the `<project>-db-backup` image (it has `sh` and
 `age`; its entry point is replaced by `--entrypoint sh` — the backend image's
 would answer "Unknown mode: sh"). On a rebuilt server, mount
-`backups/attachments-a-restaurer` instead of `backups/attachments`:
+`backups/attachments-to-restore` instead of `backups/attachments`:
 
 ```bash
 docker compose stop backend
 # Unencrypted copy
-docker run --rm --entrypoint sh -v <projet>_attachments:/data \
-  -v "$PWD/backups/attachments:/restore:ro" <projet>-db-backup \
+docker run --rm --entrypoint sh -v <project>_attachments:/data \
+  -v "$PWD/backups/attachments:/restore:ro" <project>-db-backup \
   -c 'for f in /restore/*; do case "$f" in *.age|*.tmp) continue;; esac; cp -n "$f" /data/; done; chown -R 10001:10001 /data'
 # Encrypted copy: the private key on standard input, never written on the server outside the ephemeral container
-docker run --rm -i --entrypoint sh -v <projet>_attachments:/data \
-  -v "$PWD/backups/attachments:/restore:ro" <projet>-db-backup \
-  -c 'umask 077; cat > /tmp/k; for f in /restore/*.age; do d=/data/$(basename "$f" .age); [ -e "$d" ] || age -d -i /tmp/k -o "$d" "$f"; done; chown -R 10001:10001 /data' < tiai-sauvegardes.key
+docker run --rm -i --entrypoint sh -v <project>_attachments:/data \
+  -v "$PWD/backups/attachments:/restore:ro" <project>-db-backup \
+  -c 'umask 077; cat > /tmp/k; for f in /restore/*.age; do d=/data/$(basename "$f" .age); [ -e "$d" ] || age -d -i /tmp/k -o "$d" "$f"; done; chown -R 10001:10001 /data' < tiai-backups.key
 docker compose start backend
 ```
 
@@ -1309,7 +1307,7 @@ A manual dump before a risky operation:
 ```bash
 docker compose exec db-backup sh -c \
   'umask 077 && PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U "$POSTGRES_USER" \
-   -d "$POSTGRES_DB" -Fc -f /backups/tiai-avant-operation.dump'
+   -d "$POSTGRES_DB" -Fc -f /backups/tiai-before-operation.dump'
 ```
 
 With encryption enabled: the same thing encrypted for the keys in
@@ -1321,7 +1319,7 @@ command fail.
 docker compose exec db-backup sh -c \
   'umask 077 && PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U "$POSTGRES_USER" \
    -d "$POSTGRES_DB" -Fc | age $(printf " -r %s" $BACKUP_ENCRYPT_RECIPIENT) \
-   -o /backups/tiai-avant-operation.dump.age'
+   -o /backups/tiai-before-operation.dump.age'
 ```
 
 > **Do the drill once.** A restore procedure that has never been run does not
@@ -1535,7 +1533,7 @@ key as a `.pfx`, then encode it:
 ```
 
 Paste it into the `SIGNING_CERT_PFX_BASE64` secret, then delete the `.pfx` from
-the computer that exported it. For Windows to recognize the publisher, deploy
+the computer that exported it. For Windows to recognise the publisher, deploy
 the certificate (without the key, as a `.cer`) to the computers' **Trusted
 Publishers** store by GPO (*Computer Configuration → Policies → Windows
 Settings → Security Settings → Public Key Policies*). The CA root is already
@@ -1565,7 +1563,7 @@ binary, the latter that it is exactly the one the GPO chose.
 
 Waking is the **only action the server performs itself**, and the only one that
 can be: the computer is off, there is no agent left to talk to. What switches it
-back on is a frame that its network card recognizes while the rest of the
+back on is a frame that its network card recognises while the rest of the
 hardware sleeps — six `0xFF` bytes followed by its MAC address repeated sixteen
 times — and only a machine in the same broadcast domain can put it on the wire.
 
@@ -1681,7 +1679,7 @@ Internet, and no router forwards a directed broadcast into a high school's VLAN.
 What such a server does have, however, is the fleet itself: every computer
 still on at the site is a machine in the right broadcast domain.
 
-`WOL_RELAY_ENABLED=true` therefore changes what the "Wake" button does:
+`WOL_RELAY_ENABLED=true` therefore changes what the "Wake the computer" button does:
 
 1. the server **no longer sends anything**; it queues the wake, on the target
    computer's page, like an ordinary command (`wake_on_lan`, status "pending");
@@ -1713,7 +1711,7 @@ agents report:
   in case nothing is on on the right segment.
 
 If **no eligible computer is on** at the moment of the click, the wake is
-refused on the spot ("No computer on at the location …") rather than left
+refused on the spot ("No computer on at … to relay the wake") rather than left
 queued until it expires: a site where everything is off has nothing to relay
 with, and a computer then has to be switched on by hand — or a computer that is
 never allowed to be shut down, which is the recommended setup for a site that
@@ -1724,7 +1722,7 @@ server that sent into the void would report a success it cannot have. § 3
 (`bc_forwarding`) no longer applies; § 1 (BIOS, card, Fast Startup) still
 applies in full.
 
-**Security.** It is the only command in the catalog that carries an argument —
+**Security.** It is the only command in the catalogue that carries an argument —
 the target's MAC address — where all the others are only a type name. The agent
 bounds it: the value is parsed as an EUI-48 address and nothing else (six bytes
 or refusal, never a string that reaches a shell or the registry), and **the
@@ -1779,7 +1777,7 @@ location stored on the server: a computer that was moved, or whose GPO removed
 the setting, does not stay filed under the old one.
 
 **Proxy.** By default the agent reaches the server **directly**, whatever the
-computer's environment says. This is not Go's native behavior, and it is
+computer's environment says. This is not Go's native behaviour, and it is
 deliberate: Go's HTTP client only reads the `HTTP_PROXY`, `HTTPS_PROXY` and
 `NO_PROXY` variables, never Windows' proxy settings (Internet Options,
 `netsh winhttp`) nor their exception list — the "Bypass proxy server for local
@@ -1822,7 +1820,7 @@ YAML.
 
 Values present under `HKLM\SOFTWARE\Tiai` **take precedence over the YAML**,
 which lets a GPO push a single setting. It is the recommended place for the
-enrollment secret, rather than in clear text in the YAML.
+enrolment secret, rather than in clear text in the YAML.
 
 | Registry value | Type | YAML equivalent |
 |---|---|---|
@@ -1876,7 +1874,7 @@ second runs `winget list --source winget` once per inventory cycle (a few
 seconds, and an update of the winget index, hence an access to
 `cdn.winget.microsoft.com`) to report the software known to winget and the
 available version: **to be validated on a real computer** before enabling it on
-the fleet — winget's behavior under `LocalSystem` varies with the App Installer
+the fleet — winget's behaviour under `LocalSystem` varies with the App Installer
 version. The firewall (state of the three profiles, GPO setting taking
 precedence) is always reported: it is not personal data.
 
@@ -1899,7 +1897,7 @@ Without the option, **the service does not stop**: it stays "Running" in the
 Services manager, does not contact the server, and re-reads its configuration
 every 1 to 15 minutes, each time writing the line `agent: cannot run yet
 (api_base_url "http://…" is http://: …)` to `agent.log`. A computer in this
-state is therefore recognized by its log, not by the service's state. Setting
+state is therefore recognised by its log, not by the service's state. Setting
 the value afterwards fixes it at the next attempt, without restarting the
 service. Only the `run` command launched in the foreground stops on this error.
 Conversely, an agent that is **already running** only reads the registry when
@@ -1946,14 +1944,14 @@ last action on every subsequent failure — a computer that crashed three times
 in the same day therefore stayed stopped until restarted by hand, with its
 startup type still shown as *Automatic*. The command restores the three restarts
 (15 s, 30 s, 2 min) and automatic startup, without touching the binary or the
-enrollment. The GPO script calls it at every startup.
+enrolment. The GPO script calls it at every startup.
 
 `install` and `repair` also restrict `HKLM\SOFTWARE\Tiai` and the data folder
 (`C:\ProgramData\Tiai`) to SYSTEM + Administrators, with the same protected
 DACLs as the MSI and the GPO script
 (`D:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)` for the key,
 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)` for the folder): a computer installed by
-hand no longer leaves the enrollment secret, the token entropy or `token.dat`
+hand no longer leaves the enrolment secret, the token entropy or `token.dat`
 readable by users. A location that is already restricted is not rewritten; a
 failure is reported as a warning without making the command fail. A custom
 `--config` folder that already existed is not modified (it is reported): only
@@ -1963,37 +1961,37 @@ The agent self-enrolls at first startup, stores the token it receives, and from
 then on uses only that. `uninstall` only removes the service registration: the
 binary, `C:\ProgramData\Tiai` and `HKLM\SOFTWARE\Tiai` stay in place.
 
-### Enrollment: approval and secret rotation
+### Enrolment: approval and secret rotation
 
-The enrollment secret can be read on every computer (registry or GPO file). It
+The enrolment secret can be read on every computer (registry or GPO file). It
 makes it possible to **create** a computer, not to **take the place** of an
 established computer: when a `machine_uuid` that already holds a valid token
-asks to enroll again, the server issues nothing. The request is recorded (date,
+asks to enrol again, the server issues nothing. The request is recorded (date,
 source address), the existing token keeps working, and the computer's page
 shows a "Re-enrolment requested" banner.
 
-**One single exception: the lost enrollment response.** An agent whose
-enrollment response got lost on the way has not received its token and asks to
-enroll again. This second enrollment is served **without approval** — the
-previous token is canceled, a new one issued — only if all of these conditions
+**One single exception: the lost enrolment response.** An agent whose
+enrolment response got lost on the way has not received its token and asks to
+enrol again. This second enrolment is served **without approval** — the
+previous token is cancelled, a new one issued — only if all of these conditions
 are met:
 
-- the token issued by the previous enrollment **has not yet authenticated any
+- the token issued by the previous enrolment **has not yet authenticated any
   request** — heartbeat, command result, package download, whether the request
-  was then accepted or refused. The server records this as a fact at enrollment
+  was then accepted or refused. The server records this as a fact at enrolment
   and clears it at the first authenticated request; a token renewed by rotation
   (below) is never "unused";
-- that enrollment is **less than an hour** old;
+- that enrolment is **less than an hour** old;
 - the request presents **exactly the same fingerprint** as it did (MachineGuid,
   SMBIOS UUID, TPM hash — one component more or less counts as a difference);
 - the computer is not revoked.
 
 In every other case the request waits for approval. The takeover appears in the
 audit log ("Computer enrolment resumed (lost response)").
-A consequence to be aware of: between a computer's enrollment and its first
+A consequence to be aware of: between a computer's enrolment and its first
 request — a few seconds normally, an hour at most — whoever holds the secret,
 the `machine_uuid` and the computer's fingerprint can get the token issued in
-its place. The real computer, whose token is then refused, asks to enroll
+its place. The real computer, whose token is then refused, asks to enrol
 again: it takes back control if the usurped token has not been used, and
 otherwise its request appears as "Re-enrolment requested", which makes the
 substitution visible. As soon as a computer has talked to the server once, the
@@ -2001,19 +1999,19 @@ secret is no longer enough. Computers already enrolled at the time of the update
 to v1.2.1 are all considered to have used their token.
 
 - **Reinstalled computer** (reimaged, agent reinstalled, token lost): the
-  banner offers **Allow re-enrolment**. The old token is canceled and the
+  banner offers **Allow re-enrolment**. The old token is cancelled and the
   agent, which retries by itself, comes back with a new token within the
   following minutes.
 - **Unexpected request** (unknown address, computer working normally): do not
-  allow anything. The real computer keeps its token; changing the enrollment
+  allow anything. The real computer keeps its token; changing the enrolment
   secret cuts short any new attempts.
 
 Every request and every approval appears in the audit log.
-`ENROLLMENT_REENROLL_REQUIRES_APPROVAL=false` restores the old behavior (the
+`ENROLLMENT_REENROLL_REQUIRES_APPROVAL=false` restores the old behaviour (the
 secret is enough) for a fleet that is reimaged very often, with full knowledge
 of the risk.
 
-**Changing the secret** without interrupting enrollments: put the new one in
+**Changing the secret** without interrupting enrolments: put the new one in
 `ENROLLMENT_SECRET`, the old one in `ENROLLMENT_SECRET_PREVIOUS`, restart the
 backend, push the new one by GPO. Both are accepted while the fleet receives it;
 then empty `ENROLLMENT_SECRET_PREVIOUS`. Computers already enrolled are not
@@ -2044,7 +2042,7 @@ server offers another one at the next heartbeat.
 - **Restoring a backup**: a computer whose token has rotated since the dump
   presents a token the restored database does not know. It receives a 401,
   drops its token and re-enrolls by itself with the fleet secret — the same path
-  as after a restore older than its enrollment.
+  as after a restore older than its enrolment.
 
 **Updating a computer** does not go through `uninstall` / `install` — the
 service points to a path, not to a version. Stop, replace the binary, start
@@ -2082,7 +2080,7 @@ for, in the order of a cycle:
 
 ---
 
-## Organizing the fleet: groups, rooms, tasks, maintenance
+## Organising the fleet: groups, rooms, tasks, maintenance
 
 Everything is set from the console; nothing to deploy on the computers. The only
 environment variable left to choose at installation is `ROOM_SOURCE`; the cycle,
@@ -2093,7 +2091,7 @@ environment, then are changed in the Settings page (section "Backend" above).
 maintenance defaults, the usage thresholds, the monitoring thresholds (stale
 signatures, inactive computer, disk almost full, computer due for replacement,
 reference agent version, lifetime of a command) and the time of scheduled
-emails. The environment only gives the starting value; a value saved in the
+e-mails. The environment only gives the starting value; a value saved in the
 console takes precedence, and every change is recorded in the audit log. The
 worker re-reads the summary time on every round (30 s) and never sends the
 day's summary, or the week's reminder, twice when their time is moved or when
@@ -2251,9 +2249,9 @@ files the rooms according to that reading.
   "stale" computer does not relay. When nothing makes it possible to locate the
   target (no reading, address in no known subnet, no reader seen from its
   address), all relays are treated as before. Limits: a site that goes out
-  through several Internet connections only recognizes the computers going out
+  through several Internet connections only recognises the computers going out
   through its reader's; an outgoing address shared between subscribers (CGNAT)
-  makes a computer of another subscriber recognized; behind a VPN that
+  makes a computer of another subscriber recognised; behind a VPN that
   translates addresses, `ldap` mode can no longer verify relays, which then go
   after the delay.
 
@@ -2265,7 +2263,7 @@ session is recorded for a whole room from its page or from "My tasks", whatever
 its size (the console sends it in batches of 250 computers, as a single
 session); a session in which no computer was done is recorded if it says why,
 without touching the due dates.
-Emails follow each account's
+E-mails follow each account's
 setting ("My account" page).
 
 **Trends, indicators and recurring faults.** The "Trends" page (menu, just
@@ -2316,10 +2314,10 @@ action: the page only reads.
 | `docker compose ps` shows `unhealthy` | See § "Health and logs" | `docker compose logs <service>`; for the backend, check that `db` is healthy |
 | The backend refuses to start, message "`changeme` placeholder" | `ENVIRONMENT` ≠ `local` with example secrets | Fill in the real secrets, or use the dev override |
 | Caddy does not start in mode C | `deploy/certs/tiai.crt` or `.key` missing | Drop in the certificate, or change the `tls` line to `tls internal` |
-| `401 auth.enrollment_secret.invalid` at enrollment | Agent secret ≠ server `ENROLLMENT_SECRET` | Align YAML/registry with the server's `.env` |
+| `401 auth.enrollment_secret.invalid` at enrolment | Agent secret ≠ server `ENROLLMENT_SECRET` | Align YAML/registry with the server's `.env` |
 | `agent.log` shows `panic: reflect: call of reflect.Value.Uint on int32 Value` about 4 min after startup, then the service restarts (or stays stopped on an earlier agent) | The first inventory collection crashed the WMI library on `Win32_SystemEnclosure.ChassisTypes` (array delivered as int32, read as uint16). Root cause of both original symptoms: no inventory was reported, and the service died across the whole fleet | Fixed (v0.0.9); any panic in the library is also caught and returned as an error for the class concerned |
 | The `TiaiAgent` service is stopped, with no message, though startup is *Automatic* | The process stopped (unreadable configuration, WMI not yet ready at startup…) and the old recovery actions — "restart, restart, nothing" — were exhausted | `tiai-agent repair` (or the GPO script at the next startup); from this version on the service retries by itself and the SCM restarts it indefinitely. Cause: `agent.log` |
-| `agent.log` repeats `tick failed ... Proxy Authentication Required` (or `407`), no computer enrolls | The computer pushes `HTTPS_PROXY` as a system variable and the agent, older than `proxy_url`, followed it; the exclusions in the Windows proxy settings do not apply to it | Update the agent: it now connects directly by default. On an earlier agent, set `NO_PROXY=<server host>` as a system variable and restart the service |
+| `agent.log` repeats `tick failed ... Proxy Authentication Required` (or `407`), no computer enrols | The computer pushes `HTTPS_PROXY` as a system variable and the agent, older than `proxy_url`, followed it; the exclusions in the Windows proxy settings do not apply to it | Update the agent: it now connects directly by default. On an earlier agent, set `NO_PROXY=<server host>` as a system variable and restart the service |
 | A computer's page stays without hardware or software | The inventory is read but the heartbeat carrying it does not get through | Look for `the heartbeat carrying the inventory failed` in `agent.log`: this heartbeat's budget has been raised to 2 min, a remaining failure comes from the server (or a proxy) |
 | A computer shown as off while it is on, `agent.log` stops after `identity`, service still *Running* | A WMI query that never returns held the library's global lock: all heartbeats blocked behind it, with no error or log line | Fixed: WMI read bounded to 90 s, then skipped until it has returned; the computer remains reachable and restartable from the console. The log names the faulty class |
 | A computer appears twice, one of the two silent | SMBIOS UUID unreadable at startup (WMI not yet ready): the agent had started again with a fallback identity | Delete the ghost page; the read is now retried before any fallback, and the fallback is logged |

@@ -152,7 +152,7 @@ gère naturellement les postes éteints.
   (position GPS comprise) avant l'envoi ; elles sont bornées en taille, en
   quota et en durée de conservation, et entrent dans la sauvegarde
   quotidienne. Chaque modèle de poste a sa **note de procédure** (« le BIOS
-  s'ouvre par F2 »), en tête de l'onglet « Interventions » de chacun de ses
+  s'ouvre par F2 »), en tête de l'onglet « Historique » de chacun de ses
   postes, écrite par les techniciens qui voient tout le parc, son texte
   remplacé gardé au journal d'audit.
 - **Annuaire vérifié** — en option, le serveur lit lui-même l'annuaire en LDAP

@@ -175,7 +175,7 @@ const fr = {
     procedure: {
       read: {
         label: 'Consulter',
-        hint: 'Lire la note de procédure du modèle d’un poste (onglet « Interventions » de la fiche) et la liste des notes des modèles de sa portée.',
+        hint: 'Lire la note de procédure du modèle d’un poste (onglet « Historique » de la fiche) et la liste des notes des modèles de sa portée.',
       },
       write: {
         label: 'Rédiger',
@@ -358,7 +358,7 @@ const en: Translation<typeof fr> = {
     procedure: {
       read: {
         label: 'View',
-        hint: 'Read the procedure note of a computer’s model (“Interventions” tab of its page) and the list of the notes of the models in one’s scope.',
+        hint: 'Read the procedure note of a computer’s model (“History” tab of its page) and the list of the notes of the models in one’s scope.',
       },
       write: {
         label: 'Write',

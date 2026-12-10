@@ -106,7 +106,7 @@ The console follows the system theme (`dark: 'auto'`). Every tinted fill goes
 through a `surface-*` class from `src/css/surfaces.scss` (`surface-blue`,
 `surface-orange`, `surface-red`…), which sets background and text in both modes
 at 4.5:1 at least; secondary text through `text-muted`, a highlighted
-value through `text-strong`; a color set in CSS through a `--ti-*` variable
+value through `text-strong`; a colour set in CSS through a `--ti-*` variable
 (borders, chart tints). Never `bg-<tint>-1/2/3`, `bg-white`,
 `text-grey*`, `text-black` or a `$q.dark.isActive` ternary: the test
 `src/test/no-fixed-light-colors.spec.ts` fails.
@@ -123,7 +123,7 @@ value through `text-strong`; a color set in CSS through a `--ti-*` variable
   selected and copied, double-click included. No `@row-click`; a row
   with no name to follow (audit log) has a button.
 - Every page has an `h1` and a tab title (the route's `meta.title`).
-- A state is not conveyed by color alone: the antivirus badge says "Not up
+- A state is not conveyed by colour alone: the antivirus badge says "Not up
   to date".
 - A confirmation names its action on its button ("Restart 12 computers"),
   in red when it may cost work (`commandConfirm`).
