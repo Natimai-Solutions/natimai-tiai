@@ -1,38 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Installateur MSI de l'agent Tia'i (WiX v4+).
+  MSI installer of the Tia'i agent (WiX v4+).
 
-  Construit par `wix build` (CI : .github/workflows/release.yml ; en local :
-  deploy/msi/build.ps1) avec deux variables préprocesseur :
+  Built by `wix build` (CI: .github/workflows/release.yml; locally:
+  deploy/msi/build.ps1) with two preprocessor variables:
 
-    -d ProductVersion=<x.y.z>   version MSI (numérique pure : un suffixe de
-                                pré-version type `-dev.abc123` est refusé par
-                                Windows Installer — le workflow le retire)
-    -d AgentExe=<chemin>        binaire tiai-agent.exe à empaqueter (déjà
-                                compilé avec la version injectée par ldflags)
+    -d ProductVersion=<x.y.z>   MSI version (purely numeric: a pre-release
+                                suffix such as `-dev.abc123` is refused by
+                                Windows Installer - the workflow removes it)
+    -d AgentExe=<path>          tiai-agent.exe binary to package (already
+                                compiled with the version injected by ldflags)
 
-  et `-arch x64` ou `-arch arm64` — un MSI par architecture, même UpgradeCode :
-  deux paquets ne coexistent jamais sur un poste, l'un remplace l'autre.
+  and `-arch x64` or `-arch arm64` - one MSI per architecture, same UpgradeCode:
+  two packages never coexist on a computer, one replaces the other.
 
-  Ce que fait le paquet :
-    - copie tiai-agent.exe dans %ProgramFiles%\Tiai ;
-    - enregistre le service TiaiAgent (démarrage automatique, relance sur
-      échec — mêmes réglages que `tiai-agent install`) et le démarre ;
-    - écrit dans HKLM\SOFTWARE\Tiai les valeurs passées en propriétés
-      (APIBASEURL, ENROLLMENTSECRET, …) — celles que l'agent lit déjà
+  What the package does:
+    - copies tiai-agent.exe to %ProgramFiles%\Tiai;
+    - registers the TiaiAgent service (automatic start, restart on
+      failure - same settings as `tiai-agent install`) and starts it;
+    - writes to HKLM\SOFTWARE\Tiai the values passed as properties
+      (APIBASEURL, ENROLLMENTSECRET, ...) - those the agent already reads
       (agent/internal/config/registry_windows.go).
 
-  Les valeurs registre sont marquées Permanent : une mise à jour ou une
-  désinstallation ne les retire pas, donc un upgrade SANS repasser les
-  propriétés conserve la configuration en place. %ProgramData%\Tiai (token
-  DPAPI, logs) n'est pas touché non plus : un poste réinstallé garde son
-  enrôlement.
+  The registry values are marked Permanent: an update or an
+  uninstallation does not remove them, so an upgrade WITHOUT passing the
+  properties again keeps the configuration in place. %ProgramData%\Tiai (DPAPI
+  token, logs) is not touched either: a reinstalled computer keeps its
+  enrolment.
 
-  Le paquet verrouille aussi les deux emplacements sensibles (DACL réduite à
-  SYSTEM + Administrateurs, SDDL avec SIDs universels — les mêmes que le script
-  GPO) : HKLM\SOFTWARE\Tiai, où HKLM\SOFTWARE lisible par tout utilisateur
-  authentifié exposerait le secret d'enrôlement, et %ProgramData%\Tiai, où les
-  ACL héritées laisseraient token.dat lisible.
+  The package also locks down the two sensitive locations (DACL reduced to
+  SYSTEM + Administrators, SDDL with well-known SIDs - the same as the GPO
+  script): HKLM\SOFTWARE\Tiai, where HKLM\SOFTWARE, readable by any authenticated
+  user, would expose the enrolment secret, and %ProgramData%\Tiai, where the
+  inherited ACLs would leave token.dat readable.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
@@ -53,21 +53,21 @@
            Scope="perMachine"
            Compressed="yes">
 
-    <SummaryInformation Description="Agent Tia'i — supervision du parc Windows" />
+    <SummaryInformation Description="Tia'i agent - Windows fleet supervision" />
 
-    <!-- AllowSameVersionUpgrades : les builds de dev partagent la version MSI
-         0.0.0, il faut pouvoir les réinstaller l'un sur l'autre. -->
+    <!-- AllowSameVersionUpgrades: dev builds share the MSI version
+         0.0.0, and must be installable over one another. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
-                  DowngradeErrorMessage="Une version plus récente de l'agent Tia'i est déjà installée." />
+                  DowngradeErrorMessage="A newer version of the Tia'i agent is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Natimai-Solutions/natimai-tiai" />
 
-    <!-- Secure : requis pour qu'une propriété passée en ligne de commande
-         traverse l'élévation (msiexec sous UAC, déploiement GPO).
-         Hidden sur le secret : ne pas le laisser en clair dans les journaux
-         MSI (msiexec /l*v). -->
+    <!-- Secure: required for a property passed on the command line to
+         cross the elevation (msiexec under UAC, GPO deployment).
+         Hidden on the secret: do not leave it in clear text in the MSI
+         logs (msiexec /l*v). -->
     <Property Id="APIBASEURL" Secure="yes" />
     <Property Id="ENROLLMENTSECRET" Secure="yes" Hidden="yes" />
     <Property Id="LOGLEVEL" Secure="yes" />
@@ -75,26 +75,26 @@
     <Property Id="WUCOLLECTINTERVALSECONDS" Secure="yes" />
     <Property Id="WUINSTALLTIMEOUTSECONDS" Secure="yes" />
     <Property Id="DEFENDERFULLSCANTIMEOUTSECONDS" Secure="yes" />
-    <!-- 1 ou 0 (DWORD), pas true/false : voir ReportSessionUsername dans le
-         README de l'agent — 0 = remonter la présence d'une session, pas le nom. -->
+    <!-- 1 or 0 (DWORD), not true/false: see ReportSessionUsername in the
+         agent README - 0 = report the presence of a session, not the name. -->
     <Property Id="REPORTSESSIONUSERNAME" Secure="yes" />
-    <!-- Mêmes règles : 1 ou 0 en DWORD. 0 = inventaire matériel seul, la liste
-         des logiciels installés n'est ni lue ni remontée (et celle déjà stockée
-         côté serveur est effacée au prochain cycle). -->
+    <!-- Same rules: 1 or 0 as a DWORD. 0 = hardware inventory only, the list
+         of installed software is neither read nor reported (and the one already
+         stored on the server is erased at the next cycle). -->
     <Property Id="REPORTSOFTWARE" Secure="yes" />
-    <!-- Conformité (C5), 1 ou 0 en DWORD, absents = désactivés. Membres du
-         groupe Administrateurs local (noms de comptes : à arbitrer avec le
-         DPO) ; paquets winget et versions disponibles (winget list). -->
+    <!-- Compliance (C5), 1 or 0 as a DWORD, absent = disabled. Members of the
+         local Administrators group (account names: to be decided with the
+         DPO); winget packages and available versions (winget list). -->
     <Property Id="REPORTLOCALADMINS" Secure="yes" />
     <Property Id="REPORTWINGETPACKAGES" Secure="yes" />
     <Property Id="INVENTORYCOLLECTINTERVALSECONDS" Secure="yes" />
-    <!-- Emplacement du poste, texte libre ("Lycée de Tamanui") : ce par quoi la
-         console filtre le parc, et ce qui désigne un relais Wake-on-LAN. -->
+    <!-- Location of the computer, free text ("Lycee de Tamanui"): what the
+         console filters the fleet by, and what designates a Wake-on-LAN relay. -->
     <Property Id="LOCATION" Secure="yes" />
-    <!-- 1 ou 0 (DWORD). 1 = accepter une APIBASEURL en http:// : sans lui,
-         l'agent refuse de démarrer sur une URL http:// (secret d'enrôlement
-         puis token y passeraient en clair). Réservé au port HTTP direct d'un
-         réseau de test ; absent, l'agent garde son défaut (refus). -->
+    <!-- 1 or 0 (DWORD). 1 = accept an http:// APIBASEURL: without it,
+         the agent refuses to start on an http:// URL (enrolment secret
+         and then token would travel over it in clear text). Reserved for the
+         direct HTTP port of a test network; absent, the agent keeps its default (refusal). -->
     <Property Id="ALLOWINSECUREHTTP" Secure="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -106,14 +106,14 @@
 
     <ComponentGroup Id="Agent" Directory="INSTALLFOLDER">
 
-      <!-- Toujours installés, quelles que soient les propriétés fournies :
-           ce sont eux qui verrouillent la clé et le dossier de données.
-           Permanent : la désinstallation les laisse, comme le reste. -->
+      <!-- Always installed, whatever properties are supplied:
+           they are what locks down the key and the data folder.
+           Permanent: uninstallation leaves them, like the rest. -->
       <Component Id="RegKeyAcl" Guid="A052717E-3D53-421D-8F24-09F0017DA9D0"
                  Permanent="yes">
         <RegistryKey Root="HKLM" Key="SOFTWARE\Tiai" ForceCreateOnInstall="yes">
-          <!-- KeyPath du composant (un composant registre s'ancre sur une
-               valeur) ; versionnée pour pouvoir faire évoluer la DACL un jour. -->
+          <!-- KeyPath of the component (a registry component is anchored on a
+               value); versioned so that the DACL can evolve one day. -->
           <RegistryValue Name="AclVersion" Type="integer" Value="1" KeyPath="yes" />
           <PermissionEx Sddl="D:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)" />
         </RegistryKey>
@@ -129,9 +129,9 @@
       <Component Id="AgentExe" Guid="BC1E88C9-9E8F-4EF6-80BD-766167DE3A60">
         <File Id="AgentExeFile" Name="tiai-agent.exe" Source="$(var.AgentExe)" KeyPath="yes" />
 
-        <!-- `run` sans chemin de config : l'agent retombe sur son défaut
-             (%ProgramData%\Tiai\config.yaml, facultatif) + le registre —
-             exactement ce que `tiai-agent install` enregistre. -->
+        <!-- `run` without a config path: the agent falls back on its default
+             (%ProgramData%\Tiai\config.yaml, optional) + the registry -
+             exactly what `tiai-agent install` registers. -->
         <ServiceInstall Id="AgentService"
                         Name="TiaiAgent"
                         DisplayName="Tiai Agent"
@@ -140,15 +140,15 @@
                         Start="auto"
                         ErrorControl="normal"
                         Arguments="run">
-          <!-- Relance sur échec, remise à zéro du compteur après 24 h — les
-               réglages de service.Install (service_windows.go).
+          <!-- Restart on failure, counter reset after 24 h - the
+               settings of service.Install (service_windows.go).
 
-               La troisième action est une relance et non "none", et c'est tout
-               l'objet du réglage : le SCM répète la dernière action pour chaque
-               panne suivante, donc "relance, relance, rien" laissait un poste
-               tombé trois fois dans la journée avec un service arrêté, un type
-               de démarrage toujours affiché en Automatique, et rien à l'écran
-               pour le dire. -->
+               The third action is a restart and not "none", and that is the whole
+               point of the setting: the SCM repeats the last action for every
+               later failure, so "restart, restart, nothing" left a computer
+               that failed three times in the day with a stopped service, a startup
+               type still shown as Automatic, and nothing on screen
+               to say so. -->
           <util:ServiceConfig FirstFailureActionType="restart"
                               SecondFailureActionType="restart"
                               ThirdFailureActionType="restart"
@@ -156,18 +156,18 @@
                               ResetPeriodInDays="1" />
         </ServiceInstall>
 
-        <!-- Deux éléments, car Wait diffère : l'arrêt doit être attendu (le
-             fichier est verrouillé tant que le processus vit), mais pas le
-             démarrage — sans ApiBaseURL (posé plus tard par GPO, par exemple)
-             l'agent sort aussitôt, et l'installation ne doit pas échouer pour
-             autant : le service repartira au prochain démarrage du poste. -->
+        <!-- Two elements, because Wait differs: the stop must be waited for (the
+             file is locked while the process is alive), but not the
+             start - without ApiBaseURL (set later by GPO, for example)
+             the agent exits at once, and the installation must not fail
+             because of it: the service will start again at the computer's next startup. -->
         <ServiceControl Id="AgentServiceStop" Name="TiaiAgent" Stop="both" Remove="uninstall" Wait="yes" />
         <ServiceControl Id="AgentServiceStart" Name="TiaiAgent" Start="install" Wait="no" />
       </Component>
 
-      <!-- Un composant par valeur registre : chacun n'est installé que si sa
-           propriété est fournie, et Permanent les laisse en place à la
-           désinstallation comme au passage de version. -->
+      <!-- One component per registry value: each is installed only if its
+           property is supplied, and Permanent leaves them in place at
+           uninstallation as at a version upgrade. -->
       <Component Id="RegApiBaseUrl" Guid="3123C131-7FC9-46DF-8706-B86CDAFF3C60"
                  Permanent="yes" Condition="APIBASEURL">
         <RegistryValue Root="HKLM" Key="SOFTWARE\Tiai" Name="ApiBaseURL"
@@ -254,7 +254,7 @@
 
     </ComponentGroup>
 
-    <Feature Id="Main" Title="Agent Tia'i">
+    <Feature Id="Main" Title="Tia'i agent">
       <ComponentGroupRef Id="Agent" />
     </Feature>
 

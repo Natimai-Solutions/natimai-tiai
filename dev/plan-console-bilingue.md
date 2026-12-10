@@ -200,3 +200,15 @@ dans `X.en.md` dans le même commit. `backend/tests/test_docs_english.py`
 vérifie la présence de chaque version, les liens croisés et des titres
 identiques (mêmes niveaux, même ordre). Les documents de travail de `dev/`
 restent en français.
+
+## 10. Tout ce qui est technique en anglais (2026-12-10)
+
+Décision : ce que lisent les administrateurs et les développeurs hors de la
+console est en anglais — sorties et commentaires des scripts (`backup.sh`,
+`app-role.sh`, `enable-directed-broadcast.sh`, scripts PowerShell de
+déploiement, de signature et de construction du MSI), textes de
+l'installateur MSI, `.env.example`, compose, Caddyfile, workflows CI,
+messages des migrations. Le code (backend, agent, console) était déjà
+commenté et journalisé en anglais. Seule exception : le job « CI verte »,
+contrôle exigé par le ruleset de `main`, garde son nom. Restent bilingues ce
+que lisent les utilisateurs : console et e-mails.

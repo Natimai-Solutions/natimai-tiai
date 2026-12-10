@@ -1,27 +1,27 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Construit le MSI de l'agent Tia'i en local (le pendant du job `msi` de
+    Builds the Tia'i agent MSI locally (the counterpart of the `msi` job of
     .github/workflows/release.yml).
 
 .DESCRIPTION
-    Compile le binaire Go si aucun n'est fourni, installe l'outil `wix`
-    (.NET tool) et son extension Util s'ils manquent, puis produit
-    dist/tiai-agent-windows-<arch>.msi — le même nom que la release, sans la
-    version : elle est dans le binaire et dans le paquet.
+    Compiles the Go binary if none is supplied, installs the `wix` tool
+    (.NET tool) and its Util extension if they are missing, then produces
+    dist/tiai-agent-windows-<arch>.msi - the same name as the release, without the
+    version: it is in the binary and in the package.
 
-    Prérequis : Go (si -AgentExe absent) et le SDK .NET (pour `dotnet tool`).
+    Prerequisites: Go (if -AgentExe is absent) and the .NET SDK (for `dotnet tool`).
 
 .PARAMETER Version
-    Version complète (ex. 0.3.0 ou 0.0.0-dev.abc123). Injectée dans le binaire
-    si celui-ci est compilé ici ; la partie numérique seule sert de version MSI.
+    Full version (e.g. 0.3.0 or 0.0.0-dev.abc123). Injected into the binary
+    if it is compiled here; only the numeric part is used as the MSI version.
 
 .PARAMETER Arch
-    amd64 (défaut) ou arm64.
+    amd64 (default) or arm64.
 
 .PARAMETER AgentExe
-    Binaire tiai-agent.exe déjà compilé. S'il est omis, `go build` est lancé
-    dans agent/ pour l'architecture demandée.
+    Already compiled tiai-agent.exe binary. If omitted, `go build` is run
+    in agent/ for the requested architecture.
 
 .EXAMPLE
     .\build.ps1 -Version 0.3.0
@@ -42,59 +42,59 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path $repoRoot 'dist' }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
 
-# Windows Installer n'accepte qu'une version numérique x.y.z : on tronque un
-# éventuel suffixe de pré-version (0.0.0-dev.abc123 -> 0.0.0). La version
-# complète, elle, vit dans le binaire (ldflags) et dans le nom du fichier.
+# Windows Installer only accepts a numeric x.y.z version: any pre-release
+# suffix is cut off (0.0.0-dev.abc123 -> 0.0.0). The full version
+# lives in the binary (ldflags) and in the file name.
 $msiVersion = ($Version -split '-')[0]
 if ($msiVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version MSI invalide '$msiVersion' (attendu x.y.z numerique, tire de '$Version')."
+    throw "Invalid MSI version '$msiVersion' (expected numeric x.y.z, taken from '$Version')."
 }
 
-# --- 1. Binaire ---------------------------------------------------------------
+# --- 1. Binary ----------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($AgentExe)) {
     $AgentExe = Join-Path $OutDir "tiai-agent-windows-$Arch.exe"
-    Write-Host "Compilation de l'agent ($Arch) -> $AgentExe"
+    Write-Host "Compiling the agent ($Arch) -> $AgentExe"
     Push-Location (Join-Path $repoRoot 'agent')
     try {
         $env:GOOS = 'windows'; $env:GOARCH = $Arch; $env:CGO_ENABLED = '0'
         go build -trimpath -ldflags "-s -w -X tiai/agent/internal/agent.Version=$Version" -o $AgentExe .
-        if ($LASTEXITCODE -ne 0) { throw "go build a echoue (code $LASTEXITCODE)." }
+        if ($LASTEXITCODE -ne 0) { throw "go build failed (code $LASTEXITCODE)." }
     }
     finally {
         Pop-Location
         Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED -ErrorAction SilentlyContinue
     }
 }
-if (-not (Test-Path -LiteralPath $AgentExe)) { throw "Binaire introuvable : $AgentExe" }
+if (-not (Test-Path -LiteralPath $AgentExe)) { throw "Binary not found: $AgentExe" }
 
-# --- 2. Outil WiX ---------------------------------------------------------------
-# Même version épinglée que le job `msi` de release.yml : l'extension doit
-# correspondre exactement au CLI (sinon WIX0144), et l'eulaId `wix7` accepté
-# ci-dessous est propre à cette version majeure.
+# --- 2. WiX tool ----------------------------------------------------------------
+# Same pinned version as the `msi` job of release.yml: the extension must
+# match the CLI exactly (otherwise WIX0144), and the `wix7` eulaId accepted
+# below is specific to this major version.
 $wixToolVersion = '7.0.0'
 
 if ($null -eq (Get-Command wix -ErrorAction SilentlyContinue)) {
-    Write-Host "Installation de WiX $wixToolVersion (dotnet tool global)..."
+    Write-Host "Installing WiX $wixToolVersion (global dotnet tool)..."
     dotnet tool install --global wix --version $wixToolVersion
-    if ($LASTEXITCODE -ne 0) { throw 'Installation de wix impossible.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Could not install wix.' }
     $env:Path = "$env:Path;$env:USERPROFILE\.dotnet\tools"
 }
 $wixInstalled = ((wix --version) -split '\+')[0]
 if ($wixInstalled -ne $wixToolVersion) {
-    Write-Host "WiX $wixInstalled present -> alignement sur $wixToolVersion..."
+    Write-Host "WiX $wixInstalled present -> aligning on $wixToolVersion..."
     dotnet tool update --global wix --version $wixToolVersion
-    if ($LASTEXITCODE -ne 0) { throw "Mise a jour de wix vers $wixToolVersion impossible." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not update wix to $wixToolVersion." }
 }
 
-# WiX v7 : l'EULA « Open Source Maintenance Fee » (https://wixtoolset.org/osmf/)
-# doit être acceptée une fois par utilisateur — sans quoi toute commande
-# (extension add, build) échoue avec WIX7015.
+# WiX v7: the "Open Source Maintenance Fee" EULA (https://wixtoolset.org/osmf/)
+# must be accepted once per user - otherwise every command
+# (extension add, build) fails with WIX7015.
 wix eula accept wix7
-if ($LASTEXITCODE -ne 0) { throw "Acceptation de l'EULA WiX (wix7) impossible." }
+if ($LASTEXITCODE -ne 0) { throw "Could not accept the WiX EULA (wix7)." }
 
 if (-not ((wix extension list --global) -match ([regex]::Escape("WixToolset.Util.wixext $wixToolVersion")))) {
     wix extension add --global "WixToolset.Util.wixext/$wixToolVersion"
-    if ($LASTEXITCODE -ne 0) { throw "Ajout de l'extension WixToolset.Util.wixext impossible." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not add the WixToolset.Util.wixext extension." }
 }
 
 # --- 3. MSI ---------------------------------------------------------------------
@@ -107,6 +107,6 @@ wix build (Join-Path $PSScriptRoot 'Package.wxs') `
     -d "ProductVersion=$msiVersion" `
     -d "AgentExe=$AgentExe" `
     -o $msiPath
-if ($LASTEXITCODE -ne 0) { throw "wix build a echoue (code $LASTEXITCODE)." }
+if ($LASTEXITCODE -ne 0) { throw "wix build failed (code $LASTEXITCODE)." }
 
-Write-Host "MSI genere : $msiPath (version MSI $msiVersion, binaire $Version)"
+Write-Host "MSI generated: $msiPath (MSI version $msiVersion, binary $Version)"

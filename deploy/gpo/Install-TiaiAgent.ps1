@@ -1,100 +1,100 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Installe ou met a jour l'agent Tiai (service Windows). Script de demarrage GPO.
+    Installs or updates the Tiai agent (Windows service). GPO startup script.
 
 .DESCRIPTION
-    Concu pour Computer Configuration -> Policies -> Windows Settings ->
-    Scripts (Startup), donc execute par LocalSystem a chaque demarrage.
+    Designed for Computer Configuration -> Policies -> Windows Settings ->
+    Scripts (Startup), hence run by LocalSystem at every startup.
 
-    Idempotent : compare le binaire du partage a celui installe (hash), ne
-    recopie que s'il differe, reapplique les valeurs HKLM\SOFTWARE\Tiai (une
-    modification de GPO est donc ecrite au boot suivant), puis s'assure que le
-    service tourne. Un poste deja a jour ressort en quelques dizaines de ms.
+    Idempotent: compares the binary on the share with the installed one (hash),
+    copies it only if it differs, reapplies the HKLM\SOFTWARE\Tiai values (a
+    GPO change is therefore written at the next boot), then makes sure the
+    service is running. A computer already up to date is done in a few tens of ms.
 
-    L'agent ne lit le registre qu'au demarrage de son service : une valeur
-    ecrite alors que le service tourne deja (le cas normal au boot, le service
-    demarrant avant le script) n'est appliquee qu'au demarrage suivant du
-    service -- sauf quand le script remplace le binaire, puisqu'il relance
-    alors le service apres avoir ecrit le registre.
+    The agent reads the registry only when its service starts: a value
+    written while the service is already running (the normal case at boot, the
+    service starting before the script) only takes effect at the next start of
+    the service -- except when the script replaces the binary, since it then
+    restarts the service after writing the registry.
 
-    Ce script n'est pas publie avec les releases : il se copie a la main sur
-    le partage. Y deposer la nouvelle version AVANT d'ajouter a la GPO un
-    parametre qu'elle introduit : PowerShell rejette un parametre inconnu
-    avant la premiere ligne du script, sans rien ecrire dans deploy.log, et
-    aucun poste n'est alors installe ni mis a jour.
+    This script is not published with the releases: it is copied by hand to
+    the share. Put the new version there BEFORE adding to the GPO a
+    parameter it introduces: PowerShell rejects an unknown parameter
+    before the first line of the script, without writing anything to deploy.log,
+    and no computer is then installed or updated.
 
-    Aucun config.yaml n'est genere : l'agent tolere son absence et se configure
-    depuis le registre et ses valeurs par defaut. Le seul reglage obligatoire
-    est ApiBaseURL.
+    No config.yaml is generated: the agent tolerates its absence and configures
+    itself from the registry and its defaults. The only mandatory setting
+    is ApiBaseURL.
 
-    Le token par poste (DPAPI, token.dat) et l'enrolement sont geres par l'agent
-    lui-meme au premier demarrage : rien a faire ici.
+    The per-computer token (DPAPI, token.dat) and the enrolment are handled by
+    the agent itself at first start: nothing to do here.
 
 .PARAMETER SourceExe
-    Chemin UNC du binaire de reference, p. ex.
+    UNC path of the reference binary, e.g.
     \\natimai.local\NETLOGON\Tiai\tiai-agent.exe
-    Le partage doit etre lisible par "Domain Computers" (le script tourne sous
-    le compte machine, pas sous le compte utilisateur).
+    The share must be readable by "Domain Computers" (the script runs under
+    the machine account, not under the user account).
 
 .PARAMETER ApiBaseUrl
-    URL du serveur Tiai, ecrite dans HKLM\SOFTWARE\Tiai\ApiBaseURL.
+    URL of the Tiai server, written to HKLM\SOFTWARE\Tiai\ApiBaseURL.
 
 .PARAMETER EnrollmentSecret
-    Secret d'enrolement partage. S'il est laisse vide, le script cherche un
-    fichier "enrollment-secret.txt" a cote de SourceExe -- a privilegier, car
-    les parametres de script GPO sont stockes dans scripts.ini (SYSVOL), lisible
-    par tout utilisateur authentifie.
+    Shared enrolment secret. If left empty, the script looks for an
+    "enrollment-secret.txt" file next to SourceExe -- preferable, because
+    GPO script parameters are stored in scripts.ini (SYSVOL), readable
+    by any authenticated user.
 
 .PARAMETER ExpectedHash
-    SHA-256 attendu du binaire (celui publie dans SHA256SUMS.txt de la release).
-    Renseigne, le script REFUSE d'installer un binaire du partage qui ne le
-    porte pas : sans lui, un acces en ecriture sur le partage suffit a faire
-    executer n'importe quoi en SYSTEM sur tout le parc au prochain demarrage.
-    L'epingle vit dans les parametres de la GPO, que seul un admin du domaine
-    modifie -- falsifier le binaire ne suffit donc plus. A mettre a jour a
-    chaque nouvelle release, en meme temps que le binaire depose.
+    Expected SHA-256 of the binary (the one published in the release's SHA256SUMS.txt).
+    When set, the script REFUSES to install a binary from the share that does not
+    carry it: without it, write access to the share is enough to have
+    anything run as SYSTEM on the whole fleet at the next startup.
+    The pin lives in the GPO parameters, which only a domain admin
+    changes -- tampering with the binary is therefore no longer enough. To update at
+    every new release, together with the binary put on the share.
 
 .PARAMETER Location
-    Emplacement du poste, en texte libre ("Lycee de Tamanui"), ecrit dans
-    HKLM\SOFTWARE\Tiai\Location. Une GPO liee a l'OU d'un site le pose sur
-    tous ses postes. Laisse vide, la valeur registre n'est pas touchee.
-    Pour retirer un emplacement pose auparavant, passer -ClearLocation.
+    Location of the computer, as free text ("Lycee de Tamanui"), written to
+    HKLM\SOFTWARE\Tiai\Location. A GPO linked to a site's OU sets it on
+    all its computers. Left empty, the registry value is not touched.
+    To remove a location set earlier, pass -ClearLocation.
 
 .PARAMETER ClearLocation
-    Ecrit une Location vide, ce qui retire l'emplacement (y compris celui d'un
-    config.yaml : dans le registre, c'est la presence de la valeur qui compte).
+    Writes an empty Location, which removes the location (including one from a
+    config.yaml: in the registry, it is the presence of the value that counts).
 
 .PARAMETER ReportSessionUsername
-    Remontee du NOM de l'utilisateur connecte ('true' / 'false'). La presence
-    d'une session est remontee dans tous les cas ; seul le nom est concerne.
-    Laisse vide, la valeur registre n'est pas touchee et l'agent applique son
-    defaut (activee). Donnee personnelle : voir la section "Session utilisateur"
-    du README agent.
+    Reporting of the NAME of the signed-in user ('true' / 'false'). The presence
+    of a session is reported in all cases; only the name is affected.
+    Left empty, the registry value is not touched and the agent applies its
+    default (enabled). Personal data: see the "User session" section
+    of the agent README.
 
 .PARAMETER AllowInsecureHttp
-    Accepte une ApiBaseUrl en http:// ('true' / 'false' ici ; 1 / 0 dans la
-    propriete ALLOWINSECUREHTTP du MSI), ecrit en DWORD dans
-    HKLM\SOFTWARE\Tiai\AllowInsecureHTTP. Sans lui, un agent recent refuse
-    une URL http:// : le secret d'enrolement puis le token passeraient en
-    clair. Son service reste alors "en cours d'execution" mais ne contacte
-    pas le serveur ; il l'ecrit dans agent.log et relit sa configuration
-    toutes les 1 a 15 minutes, et ce script le signale dans deploy.log (WARN).
-    Reserve au port HTTP direct d'un reseau de test.
-    Laisse vide, la valeur registre n'est pas touchee et l'agent applique son
-    defaut (refus) ; 'false' retire une autorisation posee auparavant -- un
-    agent deja en marche continue toutefois en http:// jusqu'au demarrage
-    suivant de son service.
+    Accepts an http:// ApiBaseUrl ('true' / 'false' here; 1 / 0 in the
+    MSI's ALLOWINSECUREHTTP property), written as a DWORD to
+    HKLM\SOFTWARE\Tiai\AllowInsecureHTTP. Without it, a recent agent refuses
+    an http:// URL: the enrolment secret and then the token would travel in
+    clear text. Its service then stays "running" but does not contact
+    the server; it writes so to agent.log and rereads its configuration
+    every 1 to 15 minutes, and this script reports it in deploy.log (WARN).
+    Reserved for the direct HTTP port of a test network.
+    Left empty, the registry value is not touched and the agent applies its
+    default (refusal); 'false' removes an authorisation set earlier -- an
+    agent already running nevertheless carries on over http:// until the next
+    start of its service.
 
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\natimai.local\NETLOGON\Tiai\Install-TiaiAgent.ps1 -SourceExe \\natimai.local\NETLOGON\Tiai\tiai-agent.exe -ApiBaseUrl https://tiai.natimai.local
 
 .EXAMPLE
-    # GPO liee a l'OU d'un site : chaque poste remonte son emplacement.
+    # GPO linked to a site's OU: each computer reports its location.
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\natimai.local\NETLOGON\Tiai\Install-TiaiAgent.ps1 -SourceExe \\natimai.local\NETLOGON\Tiai\tiai-agent.exe -ApiBaseUrl https://tiai.natimai.local -Location "Lycee de Tamanui"
 
 .EXAMPLE
-    # Parc ou le nom de l'utilisateur ne doit pas remonter au serveur.
+    # Fleet where the user's name must not be reported to the server.
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\natimai.local\NETLOGON\Tiai\Install-TiaiAgent.ps1 -SourceExe \\natimai.local\NETLOGON\Tiai\tiai-agent.exe -ApiBaseUrl https://tiai.natimai.local -ReportSessionUsername false
 #>
 [CmdletBinding()]
@@ -106,11 +106,11 @@ param(
     [ValidateSet('INFO', 'DEBUG')][string] $LogLevel = 'INFO',
     [int]    $HeartbeatIntervalSeconds = 0,
     [int]    $TelemetryIntervalSeconds = 0,
-    # Sentinelle chaine vide, et non un booleen : 0 est une valeur signifiante
-    # ("ne pas remonter le nom"), donc l'idiome -gt 0 des intervalles ne
-    # s'applique pas -- il faut pouvoir distinguer "false" de "non precise".
+    # Empty-string sentinel, not a boolean: 0 is a meaningful value
+    # ("do not report the name"), so the -gt 0 idiom of the intervals does
+    # not apply -- "false" must be told apart from "not specified".
     [ValidateSet('', 'true', 'false')][string] $ReportSessionUsername = '',
-    # Meme sentinelle : 'false' doit pouvoir retirer une autorisation posee.
+    # Same sentinel: 'false' must be able to remove an authorisation set earlier.
     [ValidateSet('', 'true', 'false')][string] $AllowInsecureHttp = '',
     [string] $Location = '',
     [switch] $ClearLocation,
@@ -135,11 +135,11 @@ function Write-Log {
 }
 
 function Invoke-Agent {
-    # Appelle le binaire et remonte un echec en exception (le natif ne leve pas).
+    # Calls the binary and turns a failure into an exception (native commands do not throw).
     param([string[]] $AgentArgs)
     $output = & $TargetExe @AgentArgs 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw ("tiai-agent {0} a echoue (code {1}) : {2}" -f ($AgentArgs -join ' '), $LASTEXITCODE, ($output -join ' '))
+        throw ("tiai-agent {0} failed (code {1}): {2}" -f ($AgentArgs -join ' '), $LASTEXITCODE, ($output -join ' '))
     }
     return $output
 }
@@ -147,30 +147,30 @@ function Invoke-Agent {
 try {
     if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
 
-    # --- 1. Attendre le partage -------------------------------------------------
-    # Un script de demarrage peut partir avant que le reseau soit pret. La GPO
-    # "Always wait for the network at computer startup and logon" reste la vraie
-    # correction ; cette boucle couvre le reste (portables, Wi-Fi lent).
+    # --- 1. Wait for the share --------------------------------------------------
+    # A startup script may start before the network is ready. The GPO
+    # "Always wait for the network at computer startup and logon" remains the real
+    # fix; this loop covers the rest (laptops, slow Wi-Fi).
     $deadline = (Get-Date).AddSeconds($ShareTimeoutSeconds)
     while (-not (Test-Path -LiteralPath $SourceExe)) {
         if ((Get-Date) -ge $deadline) {
-            throw "Source introuvable apres $ShareTimeoutSeconds s : $SourceExe"
+            throw "Source not found after $ShareTimeoutSeconds s: $SourceExe"
         }
         Start-Sleep -Seconds 5
     }
 
-    # --- 2. Faut-il (re)copier le binaire ? -------------------------------------
+    # --- 2. Does the binary need (re)copying? -----------------------------------
     $sourceHash = (Get-FileHash -LiteralPath $SourceExe -Algorithm SHA256).Hash
 
-    # Epingle : le binaire du partage doit porter le hash annonce par la GPO.
-    # Le partage est le maillon faible (quiconque y ecrit deploie du SYSTEM sur
-    # tout le parc) ; l'epingle deplace la confiance vers les parametres de la
-    # GPO, que seul un admin du domaine modifie. L'echec laisse le poste sur son
-    # binaire actuel : un agent d'hier vaut mieux qu'un binaire inconnu.
+    # Pin: the binary on the share must carry the hash announced by the GPO.
+    # The share is the weak link (anyone who writes to it deploys SYSTEM code on
+    # the whole fleet); the pin moves the trust to the GPO parameters, which
+    # only a domain admin changes. A failure leaves the computer on its
+    # current binary: yesterday's agent is better than an unknown binary.
     if (-not [string]::IsNullOrWhiteSpace($ExpectedHash)) {
         if ($sourceHash -ne $ExpectedHash.Trim().ToUpperInvariant()) {
-            throw ("Le binaire du partage ne porte pas le hash attendu " +
-                "(attendu $($ExpectedHash.Trim()), trouve $sourceHash) -- installation refusee.")
+            throw ("The binary on the share does not carry the expected hash " +
+                "(expected $($ExpectedHash.Trim()), found $sourceHash) -- installation refused.")
         }
     }
 
@@ -181,12 +181,12 @@ try {
 
     $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 
-    # Chemin d'installation deplace (changement d'InstallDir) : desinstaller pour
-    # ne pas laisser le SCM pointer sur l'ancien exe.
+    # Installation path moved (InstallDir changed): uninstall so as
+    # not to leave the SCM pointing at the old exe.
     if ($null -ne $service) {
         $svcPath = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServiceName'").PathName
         if ($svcPath -notlike "*$TargetExe*") {
-            Write-Log "Service enregistre sur un autre chemin ($svcPath) -> reinstallation." 'WARN'
+            Write-Log "Service registered on another path ($svcPath) -> reinstalling." 'WARN'
             if ($service.Status -ne 'Stopped') { Stop-Service -Name $ServiceName -Force }
             if ($svcPath -match '^\s*"([^"]+)"') { $oldExe = $Matches[1] }
             else { $oldExe = ($svcPath -split '\s+')[0] }
@@ -194,7 +194,7 @@ try {
             if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
                 & sc.exe delete $ServiceName | Out-Null
             }
-            # La suppression peut rester "pending" tant qu'un handle est ouvert.
+            # The deletion may stay "pending" while a handle is open.
             $wait = (Get-Date).AddSeconds(30)
             while ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and (Get-Date) -lt $wait) {
                 Start-Sleep -Seconds 2
@@ -205,14 +205,14 @@ try {
 
     if ($needsCopy) {
         if ($null -ne $service -and $service.Status -ne 'Stopped') {
-            Write-Log 'Nouveau binaire : arret du service avant remplacement.'
+            Write-Log 'New binary: stopping the service before replacing it.'
             Stop-Service -Name $ServiceName -Force
         }
         if (-not (Test-Path $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null }
 
-        # Le SCM annonce "Stopped" des que le service le declare, pas quand le
-        # processus a rendu la main : le verrou sur l'image peut survivre
-        # quelques dizaines de ms, et Windows refuse alors l'ecrasement.
+        # The SCM reports "Stopped" as soon as the service declares it, not when
+        # the process has exited: the lock on the image can survive
+        # a few tens of ms, and Windows then refuses the overwrite.
         for ($try = 1; $try -le 5; $try++) {
             try {
                 Copy-Item -LiteralPath $SourceExe -Destination $TargetExe -Force
@@ -220,14 +220,14 @@ try {
             }
             catch {
                 if ($try -ge 5) { throw }
-                Write-Log "Copie refusee (tentative $try/5) : $($_.Exception.Message)" 'WARN'
+                Write-Log "Copy refused (attempt $try/5): $($_.Exception.Message)" 'WARN'
                 Start-Sleep -Milliseconds 500
             }
         }
-        Write-Log "Binaire deploye ($($sourceHash.Substring(0,12))...) dans $TargetExe."
+        Write-Log "Binary deployed ($($sourceHash.Substring(0,12))...) to $TargetExe."
     }
 
-    # --- 3. Reglages registre (priment sur le YAML) -----------------------------
+    # --- 3. Registry settings (take precedence over the YAML) -------------------
     if (-not (Test-Path $RegPath)) { New-Item -Path $RegPath -Force | Out-Null }
     Set-ItemProperty -Path $RegPath -Name 'ApiBaseURL' -Value $ApiBaseUrl -Type String
     Set-ItemProperty -Path $RegPath -Name 'LogLevel'   -Value $LogLevel   -Type String
@@ -255,15 +255,15 @@ try {
         $allowHttp = if ($AllowInsecureHttp -eq 'true') { 1 } else { 0 }
         Set-ItemProperty -Path $RegPath -Name 'AllowInsecureHTTP' -Value $allowHttp -Type DWord
     }
-    # Une ApiBaseUrl en http:// sans autorisation : le service tournera, mais
-    # l'agent (publie apres la v1.1.0) ne contactera pas le serveur. Il le
-    # repete dans agent.log ; dit ici aussi, deploy.log etant le journal qu'on
-    # lit apres un deploiement. Non fatal : le reste du script (service, ACL)
-    # vaut quand meme, et l'agent repart seul des que la valeur arrive.
-    # Le test porte sur la valeur du registre, pas sur le parametre : elle a
-    # pu etre posee par une execution anterieure ou par une preference de GPO,
-    # et l'agent la lit comme "differente de 0". Une valeur absente fait
-    # echouer la lecture, d'ou le try.
+    # An http:// ApiBaseUrl without authorisation: the service will run, but
+    # the agent (published after v1.1.0) will not contact the server. It
+    # repeats so in agent.log; said here too, deploy.log being the log people
+    # read after a deployment. Not fatal: the rest of the script (service, ACL)
+    # still applies, and the agent resumes on its own as soon as the value arrives.
+    # The test is on the registry value, not on the parameter: it may
+    # have been set by an earlier run or by a GPO preference,
+    # and the agent reads it as "different from 0". A missing value makes
+    # the read fail, hence the try.
     if ($ApiBaseUrl.Trim() -like 'http://*') {
         $httpAllowed = $false
         try {
@@ -271,12 +271,12 @@ try {
         }
         catch { $httpAllowed = $false }
         if (-not $httpAllowed) {
-            Write-Log "ApiBaseUrl est en http:// et AllowInsecureHTTP n'est pas pose (1) dans le registre : le service tournera, mais un agent publie apres la v1.1.0 ne contactera pas le serveur (voir agent.log). Passer en https://, ou ajouter -AllowInsecureHttp true (reseau de test seulement)." 'WARN'
+            Write-Log "ApiBaseUrl uses http:// and AllowInsecureHTTP is not set (1) in the registry: the service will run, but an agent published after v1.1.0 will not contact the server (see agent.log). Switch to https://, or add -AllowInsecureHttp true (test network only)." 'WARN'
         }
     }
-    # L'emplacement : presence de la valeur = elle compte, vide = retire. D'ou
-    # le switch explicite pour l'effacer, plutot que d'ecrire une chaine vide
-    # chaque fois que le parametre n'est pas fourni.
+    # The location: value present = it counts, empty = removed. Hence
+    # the explicit switch to clear it, rather than writing an empty string
+    # every time the parameter is not supplied.
     if (-not [string]::IsNullOrWhiteSpace($Location)) {
         Set-ItemProperty -Path $RegPath -Name 'Location' -Value $Location.Trim() -Type String
     }
@@ -284,18 +284,18 @@ try {
         Set-ItemProperty -Path $RegPath -Name 'Location' -Value '' -Type String
     }
 
-    # Pas de config.yaml a generer : l'agent tolere son absence et se configure
-    # entierement depuis les valeurs ci-dessus + ses defauts.
+    # No config.yaml to generate: the agent tolerates its absence and configures
+    # itself entirely from the values above + its defaults.
 
-    # --- 3bis. Verrouiller les acces --------------------------------------------
-    # HKLM\SOFTWARE est lisible par tout utilisateur authentifie par defaut : le
-    # secret d'enrolement y serait lisible depuis n'importe quelle session. Meme
-    # probleme pour ProgramData\Tiai (token.dat, journaux). DACL reduite a
-    # SYSTEM + Administrateurs, en SDDL avec les SIDs universels (SY/BA) --
-    # jamais de noms de groupes, localises differemment d'un Windows a l'autre.
-    # Applique seulement si necessaire : le test porte sur les principaux admis
-    # (pas sur la chaine SDDL, que Windows reordonne a la relecture), donc rien
-    # n'est journalise au demarrage d'un poste deja durci.
+    # --- 3a. Lock down access ---------------------------------------------------
+    # HKLM\SOFTWARE is readable by any authenticated user by default: the
+    # enrolment secret would be readable there from any session. Same
+    # problem for ProgramData\Tiai (token.dat, logs). DACL reduced to
+    # SYSTEM + Administrators, in SDDL with the well-known SIDs (SY/BA) --
+    # never group names, which are localised differently from one Windows to another.
+    # Applied only if needed: the test is on the allowed principals
+    # (not on the SDDL string, which Windows reorders when read back), so nothing
+    # is logged at the startup of a computer that is already hardened.
     function Test-TiaiAclTight {
         param($Acl)
         if (-not $Acl.AreAccessRulesProtected) { return $false }
@@ -310,45 +310,45 @@ try {
             $newAcl = New-Object System.Security.AccessControl.RegistrySecurity
             $newAcl.SetSecurityDescriptorSddlForm('D:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)')
             Set-Acl -Path $RegPath -AclObject $newAcl
-            Write-Log 'ACL de HKLM\SOFTWARE\Tiai restreinte a SYSTEM + Administrateurs.'
+            Write-Log 'ACL of HKLM\SOFTWARE\Tiai restricted to SYSTEM + Administrators.'
         }
         if (-not (Test-TiaiAclTight (Get-Acl -Path $DataDir))) {
             $newAcl = New-Object System.Security.AccessControl.DirectorySecurity
             $newAcl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
             Set-Acl -Path $DataDir -AclObject $newAcl
-            Write-Log "ACL de $DataDir restreinte a SYSTEM + Administrateurs."
+            Write-Log "ACL of $DataDir restricted to SYSTEM + Administrators."
         }
     }
     catch {
-        # Un durcissement qui echoue ne doit pas priver le parc de son agent ;
-        # la ligne ERROR le rend visible dans deploy.log.
-        Write-Log "Durcissement des ACL impossible : $($_.Exception.Message)" 'ERROR'
+        # A failed hardening must not deprive the fleet of its agent;
+        # the ERROR line makes it visible in deploy.log.
+        Write-Log "Could not harden the ACLs: $($_.Exception.Message)" 'ERROR'
     }
 
     # --- 4. Service --------------------------------------------------------------
     if ($null -eq (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         Invoke-Agent @('install') | Out-Null
-        Write-Log "Service $ServiceName installe."
+        Write-Log "Service $ServiceName installed."
     }
     else {
-        # Reapplique demarrage automatique et relance sur echec a un service
-        # deja installe : les postes poses par une version anterieure portent
-        # encore "relance, relance, RIEN", et le SCM repete la derniere action.
-        # Trois pannes dans la meme journee y laissaient donc le service arrete
-        # jusqu'a ce qu'un humain le relance a la main, type de demarrage
-        # toujours affiche en Automatique. En WARN et non fatal : un binaire
-        # anterieur ne connait pas encore la sous-commande.
+        # Reapplies automatic start and restart on failure to a service
+        # already installed: computers set up by an earlier version still
+        # carry "restart, restart, NOTHING", and the SCM repeats the last action.
+        # Three failures on the same day therefore left the service stopped there
+        # until a human restarted it by hand, with the startup type
+        # still shown as Automatic. As WARN and not fatal: an earlier
+        # binary does not know the subcommand yet.
         try { Invoke-Agent @('repair') | Out-Null }
-        catch { Write-Log "Reglages de service non reappliques : $($_.Exception.Message)" 'WARN' }
+        catch { Write-Log "Service settings not reapplied: $($_.Exception.Message)" 'WARN' }
     }
     Set-Service -Name $ServiceName -StartupType Automatic
 
     $service = Get-Service -Name $ServiceName
     if ($service.Status -ne 'Running') {
         Start-Service -Name $ServiceName
-        Write-Log "Service $ServiceName demarre."
+        Write-Log "Service $ServiceName started."
     } elseif (-not $needsCopy) {
-        Write-Log 'Deja a jour et en cours d''execution, rien a faire.'
+        Write-Log 'Already up to date and running, nothing to do.'
     }
 
     exit 0
@@ -358,19 +358,19 @@ catch {
     exit 1
 }
 finally {
-    # Filet de securite, et il couvre le scenario qui a coute le plus cher : le
-    # script arrete le service pour remplacer son binaire, puis une etape
-    # suivante echoue (registre, ACL, droits), le catch journalise et sort --
-    # et le poste passe la journee sans agent, service arrete, sans rien a
-    # l'ecran pour le signaler. Quoi qu'il se soit passe au-dessus, on repart.
+    # Safety net, and it covers the scenario that cost the most: the
+    # script stops the service to replace its binary, then a later
+    # step fails (registry, ACL, permissions), the catch logs and exits --
+    # and the computer spends the day without an agent, service stopped, with nothing
+    # on screen to report it. Whatever happened above, we start it again.
     try {
         $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
         if ($null -ne $svc -and $svc.Status -ne 'Running') {
             Start-Service -Name $ServiceName
-            Write-Log "Service $ServiceName relance (filet de securite)."
+            Write-Log "Service $ServiceName restarted (safety net)."
         }
     }
     catch {
-        Write-Log "Impossible de relancer $ServiceName : $($_.Exception.Message)" 'ERROR'
+        Write-Log "Could not restart ${ServiceName}: $($_.Exception.Message)" 'ERROR'
     }
 }
