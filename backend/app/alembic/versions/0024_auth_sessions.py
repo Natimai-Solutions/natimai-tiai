@@ -41,12 +41,12 @@ def upgrade() -> None:
     if clashes:
         listed = "; ".join(f"{row.address} ({row.spellings})" for row in clashes)
         raise RuntimeError(
-            "Migration 0024 interrompue : des comptes de la console ne diffèrent "
-            "que par la casse de leur adresse e-mail, qui devient insensible à la "
-            f"casse — {listed}. Renommez ou supprimez les doublons (page "
-            "Utilisateurs de la version précédente, ou en base : UPDATE users "
-            "SET email = '…' WHERE id = '…'), puis relancez la migration. Rien "
-            "n'a été modifié."
+            "Migration 0024 aborted: some console accounts differ only by the "
+            "case of their e-mail address, which becomes case-insensitive "
+            f"— {listed}. Rename or delete the duplicates (Users page of the "
+            "previous version, or in the database: UPDATE users "
+            "SET email = '…' WHERE id = '…'), then run the migration again. "
+            "Nothing was changed."
         )
     op.execute(f"UPDATE users SET email = {_NORMALIZED} WHERE email <> {_NORMALIZED}")
     # The plain unique index is replaced, not kept beside the new one: every
@@ -79,7 +79,7 @@ def upgrade() -> None:
         sa.Column("ip", sa.String(length=45), nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
-    # « Mes sessions » and the mass revocation of an account both read by user.
+    # "My sessions" and the mass revocation of an account both read by user.
     op.create_index("ix_auth_sessions_user_id", "auth_sessions", ["user_id"])
 
 

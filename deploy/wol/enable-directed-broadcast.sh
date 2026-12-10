@@ -1,47 +1,47 @@
 #!/bin/sh
-# Autorise l'hôte Docker (Linux) à relayer vers le LAN le paquet magique
-# Wake-on-LAN émis par le conteneur `backend` — cf. DEPLOYMENT.md
-# § « Réveil des postes (Wake-on-LAN) », point 3.
+# Allows the (Linux) Docker host to relay to the LAN the Wake-on-LAN magic
+# packet sent by the `backend` container — see DEPLOYMENT.en.md,
+# "Waking computers (Wake-on-LAN)", step 3.
 #
-# Pourquoi : le backend tourne sur un pont Docker (br-xxxx). Son datagramme,
-# adressé à la diffusion du sous-réseau du poste (192.168.1.255 par exemple),
-# arrive à l'hôte par ce pont — et Linux n'achemine pas une diffusion dirigée
-# d'une interface vers une autre par défaut (RFC 2644). Le noyau ne la relaie
-# que si `bc_forwarding` vaut 1 à la fois sur `all` ET sur l'interface PAR
-# LAQUELLE LE PAQUET ENTRE, c'est-à-dire le pont Docker — pas l'interface LAN,
-# qui n'est que la sortie. Un réglage posé sur la seule carte LAN ne fait rien.
+# Why: the backend runs on a Docker bridge (br-xxxx). Its datagram,
+# addressed to the broadcast address of the computer's subnet (192.168.1.255 for example),
+# reaches the host through this bridge — and Linux does not forward a directed broadcast
+# from one interface to another by default (RFC 2644). The kernel only relays it
+# if `bc_forwarding` is 1 both on `all` AND on the interface THROUGH
+# WHICH THE PACKET ENTERS, i.e. the Docker bridge — not the LAN interface,
+# which is only the exit. A setting applied to the LAN card alone does nothing.
 #
-# Ce script :
-#   1. persiste `all` et `default` dans /etc/sysctl.d/ (survit au redémarrage ;
-#      `default` fait hériter le réglage aux ponts que Docker créera ensuite,
-#      y compris à la recréation du réseau par `docker compose down/up`) ;
-#   2. l'applique aux ponts Docker déjà existants, créés avant ce `default`.
+# This script:
+#   1. persists `all` and `default` in /etc/sysctl.d/ (survives a reboot;
+#      `default` makes the bridges Docker creates later inherit the setting,
+#      including when `docker compose down/up` recreates the network);
+#   2. applies it to the Docker bridges that already exist, created before this `default`.
 #
-# Usage : sudo sh deploy/wol/enable-directed-broadcast.sh
-# Idempotent — peut être relancé sans risque.
+# Usage: sudo sh deploy/wol/enable-directed-broadcast.sh
+# Idempotent — safe to run again.
 set -eu
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Ce script modifie des sysctl : le lancer avec sudo." >&2
+    echo "This script changes sysctl settings: run it with sudo." >&2
     exit 1
 fi
 if [ ! -d /proc/sys/net/ipv4/conf ]; then
-    echo "Pas de pile IPv4 Linux ici : ce réglage ne s'applique qu'à un hôte Docker Linux" >&2
-    echo "(sur Docker Desktop Windows/macOS, voir DEPLOYMENT.md — le relais n'est pas possible)." >&2
+    echo "No Linux IPv4 stack here: this setting only applies to a Linux Docker host" >&2
+    echo "(on Docker Desktop for Windows/macOS, see DEPLOYMENT.en.md — relaying is not possible)." >&2
     exit 1
 fi
 
 CONF=/etc/sysctl.d/99-tiai-wol.conf
 cat > "$CONF" <<'SYSCTL'
-# Tia'i — relais des diffusions dirigées (Wake-on-LAN émis depuis le conteneur
-# backend vers le LAN). Le noyau exige `all` ET l'interface d'entrée (le pont
-# Docker) ; `default` couvre les ponts créés après ce réglage.
+# Tia'i — relay of directed broadcasts (Wake-on-LAN sent from the backend
+# container to the LAN). The kernel requires `all` AND the inbound interface (the
+# Docker bridge); `default` covers the bridges created after this setting.
 net.ipv4.conf.all.bc_forwarding = 1
 net.ipv4.conf.default.bc_forwarding = 1
 SYSCTL
 sysctl -q -p "$CONF"
 
-# Les ponts déjà présents ont hérité de l'ancien `default` (0) à leur création.
+# The bridges already present inherited the old `default` (0) when they were created.
 applied=""
 for f in /proc/sys/net/ipv4/conf/docker0/bc_forwarding \
          /proc/sys/net/ipv4/conf/br-*/bc_forwarding; do
@@ -50,7 +50,7 @@ for f in /proc/sys/net/ipv4/conf/docker0/bc_forwarding \
     applied="$applied $(basename "$(dirname "$f")")"
 done
 
-echo "bc_forwarding = 1 sur all, default${applied:+ et sur les ponts Docker :$applied}."
-echo "Persisté dans $CONF."
+echo "bc_forwarding = 1 on all, default${applied:+ and on the Docker bridges:$applied}."
+echo "Persisted in $CONF."
 echo
-echo "Vérifier : sudo tcpdump -ni <interface LAN> udp port 9, pendant un clic sur « Réveiller »."
+echo "Check: sudo tcpdump -ni <LAN interface> udp port 9, while clicking 'Wake the computer'."
