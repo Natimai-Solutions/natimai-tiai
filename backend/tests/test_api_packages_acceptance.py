@@ -254,8 +254,10 @@ async def test_each_refused_signature_says_why(client, db_session, store):
         assert resp.status_code == 422, (case, resp.text)
         error = resp.json()["error"]
         assert error["code"] == "package.signature.invalid", (case, error)
-        assert expected[case] in error["message"], (case, error["message"])
-        messages[case] = error["message"]
+        reason = error["details"]["reason"]
+        assert expected[case] in reason, (case, reason)
+        assert error["message"].startswith("Signature file refused ("), error
+        messages[case] = reason
     # One sentence per reason.
     assert len(set(messages.values())) == len(messages)
 
@@ -273,7 +275,7 @@ async def test_an_ecdsa_mismatch_names_both_causes(client, db_session, store):
     document = _signature_document(b"another manifest", key, _cert(key, "Tiai"))
     resp = await client.put(f"{url}/signature", headers=admin, json=document)
     assert resp.status_code == 422
-    message = resp.json()["error"]["message"]
+    message = resp.json()["error"]["details"]["reason"]
     assert "manifeste a changé" in message and "autre certificat" in message
 
 
@@ -372,8 +374,7 @@ async def test_a_refused_file_name_is_named_with_its_reason(
     assert resp.status_code == 422, resp.text
     error = resp.json()["error"]
     assert error["code"] == "package.file.name_invalid"
-    assert error["message"].startswith(f"« {name} » refusé : ")
-    assert reason in error["message"]
+    assert error["message"].startswith(f"File name {name!r} refused (")
     assert error["details"]["name"] == name
     assert reason in error["details"]["reason"]
 
@@ -423,7 +424,9 @@ async def test_two_spellings_in_one_request_name_both(client, db_session, store)
     resp = await _upload(client, admin, package["id"], ("A.ini", b"1"), ("a.ini", b"2"))
     assert resp.status_code == 422
     error = resp.json()["error"]
-    assert error["message"].startswith("« a.ini » refusé : même nom que « A.ini »")
+    assert error["message"].startswith(
+        "File name 'a.ini' refused: same name as 'A.ini'"
+    )
     assert error["details"]["reason"]
 
 
@@ -437,9 +440,8 @@ async def test_the_file_to_run_is_refused_with_its_reason(client, db_session):
     assert resp.status_code == 422
     error = resp.json()["error"]
     assert error["code"] == "package.invalid"
-    assert error["message"].startswith(
-        "Fichier à lancer « nul.exe » refusé : nom réservé"
-    )
+    assert error["message"] == "File to run 'nul.exe' refused (reserved)"
+    assert error["details"]["reason"].startswith("nom réservé")
 
 
 # --- 8. a replaced file goes without waiting for a trigger ---------------------------

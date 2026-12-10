@@ -1,5 +1,7 @@
 # Déploiement logiciel — guide d'utilisation
 
+*English version: [README.en.md](README.en.md)*
+
 Tia'i installe et désinstalle des logiciels sur les postes depuis la console,
 de trois façons :
 

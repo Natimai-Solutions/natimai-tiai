@@ -119,6 +119,10 @@ def _contains_nul(value: Any) -> bool:
 # The console words these by code (plan console bilingue); the message
 # stays as it was, without « Value error, »: it never had it.
 _CODES = {NUL_REFUSED: "nul_refused", TOO_NESTED: "too_nested"}
+# The envelope's ``message``: a technical English fallback, like every other
+# (DEPLOYMENT.md, « Erreurs de l'API »). The French text stays in the
+# refusal's ``msg``, where it always was.
+_ENGLISH = {NUL_REFUSED: "NUL character refused", TOO_NESTED: "JSON body nested too deep"}
 
 
 def _raw_refusal(code: str, message: str) -> dict[str, Any]:
@@ -129,7 +133,7 @@ def _nul_refusal() -> AppError:
     return AppError(
         code=ErrorCode.REQUEST_VALIDATION_ERROR,
         status_code=422,
-        message=NUL_REFUSED,
+        message=_ENGLISH[NUL_REFUSED],
         details={"errors": [_raw_refusal("nul_refused", NUL_REFUSED)]},
     )
 
@@ -173,7 +177,7 @@ async def _refuse(send: Send, message: str = NUL_REFUSED) -> None:
         {
             "error": {
                 "code": ErrorCode.REQUEST_VALIDATION_ERROR.value,
-                "message": message,
+                "message": _ENGLISH[message],
                 "details": {"errors": [_raw_refusal(_CODES[message], message)]},
             }
         }

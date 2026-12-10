@@ -747,7 +747,7 @@ async def test_a_nul_in_the_path_is_refused_on_the_console_only(client, db_sessi
     ):
         resp = await client.get(path, headers=headers)
         assert resp.status_code == 422, (path, resp.text)
-        assert resp.json()["error"]["message"] == "Caractère nul refusé", path
+        assert resp.json()["error"]["message"] == "NUL character refused", path
     # A poste is never refused on a character: its route answers, here that
     # what is not a SHA-256 names no file.
     m = await _enroll(client, "m-path-nul")
@@ -909,7 +909,7 @@ async def test_a_deeply_nested_body_with_a_nul_is_answered_not_500(client, db_se
         content=body(_PAST_THE_CALL_STACK, "Jo\\u0000hn"),
     )
     assert refused.status_code == 422, refused.text
-    assert refused.json()["error"]["message"] == "Caractère nul refusé"
+    assert refused.json()["error"]["message"] == "NUL character refused"
 
 
 async def test_an_agent_body_that_cannot_be_written_back_is_refused(
@@ -948,7 +948,7 @@ async def test_an_agent_body_that_cannot_be_written_back_is_refused(
     monkeypatch.undo()
     assert resp.status_code == 422, resp.text
     assert resp.json()["error"]["code"] == "request.validation_error"
-    assert json.loads(resp.content)["error"]["message"] == "Corps JSON trop imbriqué"
+    assert json.loads(resp.content)["error"]["message"] == "JSON body nested too deep"
     assert (await _machine(db_session, m["machine_id"])).hostname == "PC-BEFORE"
 
 
@@ -970,7 +970,7 @@ async def test_a_nul_in_a_multipart_login_is_refused_not_500(client, db_session,
     assert resp.status_code == 422, resp.text
     error = resp.json()["error"]
     assert error["code"] == "request.validation_error"
-    assert error["message"] == "Caractère nul refusé"
+    assert error["message"] == "NUL character refused"
     assert error["details"]["errors"][0]["msg"] == "Caractère nul refusé"
     # The urlencoded form answers the same, from the middleware.
     encoded = await client.post(

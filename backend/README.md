@@ -1,5 +1,7 @@
 # Tia'i — Backend
 
+*English version: [README.en.md](README.en.md)*
+
 API FastAPI (async) + worker (une boucle asyncio : outbox e-mail et tâches
 périodiques). Architecture « features » (inspirée de `fastapi-ecommerce`),
 SQLModel sur PostgreSQL (psycopg 3), migrations Alembic. Tout l'état passe par

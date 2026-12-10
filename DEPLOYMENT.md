@@ -1,5 +1,7 @@
 # Tia'i — Déploiement & configuration
 
+*English version: [DEPLOYMENT.en.md](DEPLOYMENT.en.md)*
+
 Comment lever la stack selon le niveau de TLS souhaité, quelles variables
 d'environnement renseigner côté serveur et quels paramètres pousser côté agent.
 
@@ -743,6 +745,15 @@ porte alors `approval_id` (la demande), `approval_expires_at` et
 `pending_approval` (les postes en attente) ; `count` y vaut 0 et ne veut **pas**
 dire « rien à faire ». Un script lit `approval_id` (et le statut HTTP), pas
 `count`. Renvoyer la même requête tant qu'elle attend redonne la même demande.
+
+**Erreurs de l'API.** Toute erreur répond `{"error": {"code", "message",
+"details"}}`. Le **`code`** (`package.invalid`, `auth.permission.denied`…) et
+les **`details`** sont le contrat : un script décide sur eux, et sur le statut
+HTTP. Le **`message`** est un texte technique en anglais, pour les journaux et
+la mise au point, qui peut changer d'une version à l'autre : ne jamais le
+comparer. Là où l'erreur a une cause précise, `details.cause` la donne en
+`{"code", "params"}` ; `details.reason`, quand il existe, garde la phrase
+française des versions précédentes et sera retiré dans une version annoncée.
 
 Pour **déconnecter tout le monde** d'un coup (clé `SECRET_KEY` divulguée, poste
 compromis), changer `SECRET_KEY` puis fermer toutes les sessions — sans

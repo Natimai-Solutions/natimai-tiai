@@ -169,7 +169,11 @@ async def test_a_refused_field_gives_its_cause(client, db_session):
     assert resp.status_code == 422
     error = resp.json()["error"]
     assert error["code"] == "package.invalid"
-    assert error["message"] == "Identifiant winget invalide (ex. Mozilla.Firefox)"
+    assert error["message"] == "Invalid winget identifier (e.g. Mozilla.Firefox)"
+    assert (
+        error["details"]["reason"]
+        == "Identifiant winget invalide (ex. Mozilla.Firefox)"
+    )
     assert error["details"]["cause"] == {"code": "winget_id_invalid", "params": {}}
 
     resp = await client.post(

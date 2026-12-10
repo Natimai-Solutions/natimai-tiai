@@ -31,7 +31,12 @@
      que la console demande ;
    - le **`message`** du contrat d'erreurs, gardé comme texte de repli pour
      les journaux, les scripts qui appellent l'API et une console plus
-     ancienne. La console ne l'affiche plus.
+     ancienne. La console ne l'affiche plus. Depuis le 10 décembre 2026 il
+     est en **anglais technique partout** (il l'était déjà, sauf pour les
+     paquets et le refus du caractère nul) ; la phrase française d'avant
+     reste dans `details.reason` jusqu'à une version annoncée. Contrat :
+     DEPLOYMENT.md, « Erreurs de l'API » ; garde-fou :
+     `backend/tests/test_error_messages_english.py`.
 5. **Ce qui ne se traduit pas** : la sortie des outils Windows (dans la
    langue du poste) et ce que les utilisateurs saisissent (noms, notes,
    consignes).
@@ -180,3 +185,15 @@ serveur à jour traduit le code. Rien ne change pour un agent non mis à jour.
   - une cause elle-même codée, citée dans le détail d'un autre message de
     l'agent, transmet son code (`detail_code`, `detail_<nom>`) : la console
     l'écrit dans la langue du lecteur (vérification du 18 novembre).
+
+## 9. Documentation en anglais (2026-12-10)
+
+Chaque guide a sa version anglaise à côté de lui, `X.en.md` : README,
+DEPLOYMENT.md, les README de `agent/`, `backend/`, `frontend/` et de
+`deploy/gpo`, `deploy/msi`, `deploy/packages`. Les libellés de la console y
+sont cités tels que le catalogue anglais les écrit. Le français reste la
+référence : une modification s'écrit d'abord dans `X.md`, puis se reporte
+dans `X.en.md` dans le même commit. `backend/tests/test_docs_english.py`
+vérifie la présence de chaque version, les liens croisés et des titres
+identiques (mêmes niveaux, même ordre). Les documents de travail de `dev/`
+restent en français.
