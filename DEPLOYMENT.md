@@ -32,7 +32,7 @@ le tag de la release :
 ```bash
 git clone https://github.com/Natimai-Solutions/natimai-tiai.git
 cd natimai-tiai
-git checkout v1.2.0          # le tag de la release : celle de TIAI_VERSION=1.2.0
+git checkout v1.3.0          # le tag de la release : celle de TIAI_VERSION=1.3.0
 ```
 
 Sans git, l'archive « Source code » de la release (page
@@ -1344,7 +1344,7 @@ ghcr.io/natimai-solutions/tiai-frontend:<version>   # console
 
 `latest` désigne la dernière version stable (jamais une `-rc`). La version que
 la stack démarre est `TIAI_VERSION` dans `deploy/.env` : **l'épingler** en
-production (`TIAI_VERSION=1.2.0`), pour qu'une mise à jour soit une décision et
+production (`TIAI_VERSION=1.3.0`), pour qu'une mise à jour soit une décision et
 pas l'effet de bord du prochain `docker compose pull`.
 
 **Une version, ce sont les images *et* les fichiers de `deploy/`.** Le
@@ -1357,8 +1357,8 @@ tirée telle quelle, `db-backup` construite sur place depuis
 et `docker compose up -d` ne met donc à jour que le backend, le worker et la
 console : le serveur garderait l'ancien Caddyfile, l'ancien script et l'image
 de sauvegarde, sans les corrections que la release y apporte. D'où les
-étapes 2 et 5 ci-dessous, à faire à **chaque** mise à jour — ici de la 1.2.0
-vers la 1.2.1 :
+étapes 2 et 5 ci-dessous, à faire à **chaque** mise à jour — ici de la 1.2.1
+vers la 1.3.0 :
 
 ```bash
 cd deploy
@@ -1373,17 +1373,17 @@ docker compose exec db-backup sh -c \
 #    `backups/` ne sont pas suivis par git : ils restent tels quels.
 git status --short .                # un fichier suivi modifié sur place ? (voir plus bas)
 git fetch --tags
-git checkout v1.2.1                 # le tag de la release
+git checkout v1.3.0                 # le tag de la release
 
 # 3. Le .env face au nouveau .env.example. La première commande montre ce que
 #    la release y a changé (variables ajoutées ou retirées, défauts, consignes) ;
 #    la seconde nomme les variables de l'exemple absentes du .env (lignes « < »)
 #    et celles du .env que l'exemple ne connaît plus (lignes « > »).
-git diff v1.2.0 v1.2.1 -- .env.example
+git diff v1.2.1 v1.3.0 -- .env.example
 diff <(grep -oE '^#?[A-Z][A-Z0-9_]*=' .env.example | tr -d '#=' | sort -u) \
      <(grep -oE '^#?[A-Z][A-Z0-9_]*=' .env         | tr -d '#=' | sort -u)
 
-# 4. Dans .env : TIAI_VERSION=1.2.1, et ce que l'étape 3 a fait apparaître.
+# 4. Dans .env : TIAI_VERSION=1.3.0, et ce que l'étape 3 a fait apparaître.
 #    Puis les droits — à poser aussi sur un serveur installé avant que ce
 #    guide ne les demande (sudo si Docker a créé le dossier, donc en root) :
 chmod 600 .env
@@ -1397,7 +1397,7 @@ docker compose up -d --force-recreate caddy db-backup   # relisent Caddyfile et 
 
 # 6. Vérifier.
 docker compose ps                   # tous les services « healthy » en 2 min
-docker compose exec caddy grep max_size /etc/caddy/Caddyfile   # celui de la release (v1.2.1 : 2050MiB et 8MB)
+docker compose exec caddy grep max_size /etc/caddy/Caddyfile   # celui de la release (v1.3.0 : 2050MiB et 8MB)
 docker compose logs --tail 5 db-backup   # « backup OK: … » (« , encrypted » si configuré), sans « WARNING » ni « FAILED »
 ls -ld .env backups                 # -rw------- et drwx------
 ```
@@ -1442,7 +1442,7 @@ en place ; un fichier modifié sur place, lui, est écrasé — le comparer avan
 
 ```bash
 # depuis la racine du dépôt (le dossier qui contient deploy/)
-curl -L https://github.com/Natimai-Solutions/natimai-tiai/archive/refs/tags/v1.2.1.tar.gz \
+curl -L https://github.com/Natimai-Solutions/natimai-tiai/archive/refs/tags/v1.3.0.tar.gz \
   | tar -xz --strip-components=1
 ```
 
@@ -1451,8 +1451,16 @@ curl -L https://github.com/Natimai-Solutions/natimai-tiai/archive/refs/tags/v1.2
 > PostgreSQL ») — il faut les fichiers de la v1.2.0 et `POSTGRES_APP_PASSWORD`
 > dans le `.env`. Sans lui, le backend refuse de démarrer.
 
+> **Montée vers la v1.3.0** : le nouveau `docker-compose.yml` déclare le volume
+> `attachments` des pièces jointes ; sans lui, leurs dépôts répondent 503.
+> `backup.sh` en copie le contenu dans `backups/attachments/` : ajouter ce
+> dossier à la copie hors serveur (§ « Sauvegardes et restauration »). La
+> migration `0060` crée trois index qui bloquent les écritures pendant leur
+> création : faire la mise à jour hors des heures de service. Le reste est dans
+> `dev/notes-de-version-v1.3.0.md`.
+
 **Revenir en arrière** : remettre l'ancienne valeur de `TIAI_VERSION` **et**
-les fichiers de déploiement de l'ancienne version (`git checkout v1.2.0`),
+les fichiers de déploiement de l'ancienne version (`git checkout v1.2.1`),
 puis :
 
 ```bash

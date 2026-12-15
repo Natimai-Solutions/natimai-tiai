@@ -638,6 +638,41 @@ setting, whereas an agent predating the field leaves the stored value
 untouched. In the registry, it is the presence of the value that counts: an
 empty `Location` overrides the YAML and removes the location.
 
+## Compliance
+
+The daily inventory carries three readings for the server's compliance
+checks (C5). Nothing new in the heartbeat, and the inventory hash covers these
+lists, sorted: a change is enough to send the inventory again.
+
+| Reading | Setting | How it is read |
+|---|---|---|
+| Firewall | always | effective state of the domain, private and public profiles, read from the registry; the GPO value wins over the local one |
+| Local administrators | `report_local_admins` (YAML) or `ReportLocalAdmins` (registry, `REG_DWORD`), **off when absent** | members of group S-1-5-32-544 (`DOMAIN\name` and SID), through `NetLocalGroupGetMembers`. These are account names: to be agreed with the DPO |
+| winget packages | `report_winget_packages` (YAML) or `ReportWingetPackages` (registry, `REG_DWORD`), **off when absent** | `winget list --source winget` run as SYSTEM, cut off after 3 minutes: identifier, name, installed version and available version |
+
+Unlike `ReportSoftware`, these two settings are off when the value is absent.
+When present in the registry, it applies both ways: `1` turns the reading on,
+`0` turns off what the YAML would have turned on. The MSI sets them with
+`REPORTLOCALADMINS` and `REPORTWINGETPACKAGES`.
+
+## Directory reading
+
+Command `directory_read`: only the server queues it, and only for a computer
+the console has designated as a directory reader (`DIRECTORY_VERIFY=relay`,
+`DEPLOYMENT.en.md` § "Organising the fleet"). The agent reads through ADSI/LDAP,
+with the machine account and read-only:
+
+- the domain identity: DNS name, NetBIOS name, SID;
+- the computer objects asked for: GUID, `sAMAccountName`, `dNSHostName`, DN,
+  `location`, disabled or not;
+- the AD subnets and their site.
+
+The names asked for are filtered (10,000 at most, in batches of 200) and are
+passed on standard input, not on the command line. The reading is cut off
+after 5 minutes, then posted to `POST /api/v1/agent/directory/{id}`; a reading
+without a domain identity is refused. An agent older than v1.3.0 answers
+"command type not supported": designate an up-to-date reader.
+
 ## Proxy
 
 `proxy_url` (YAML) or `ProxyURL` (registry, `REG_SZ`): how the agent reaches
