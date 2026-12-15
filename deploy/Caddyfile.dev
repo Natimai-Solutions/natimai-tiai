@@ -1,25 +1,25 @@
-# Caddy — variante DEV : TLS auto-signé (`tls internal`), aucun certificat à
-# fournir. Monté à la place du Caddyfile par docker-compose.dev.yml.
+# Caddy — DEV variant: self-signed TLS (`tls internal`), no certificate to
+# provide. Mounted in place of the Caddyfile by docker-compose.dev.yml.
 #
-# Pour que l'agent Windows (vérification TLS non désactivable) accepte ce
-# certificat, importer la racine locale de Caddy dans le magasin machine :
+# For the Windows agent (TLS verification cannot be disabled) to accept this
+# certificate, import Caddy's local root into the machine store:
 #   docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 #   certutil -addstore Root root.crt
 #
-# Différences avec le Caddyfile de prod :
-#   - `tls internal` au lieu du certificat AC interne ;
-#   - pas de HSTS : éviter d'épingler « HTTPS obligatoire » dans le navigateur
-#     pour ce nom d'hôte pendant les tests (cache HSTS d'un an).
+# Differences from the production Caddyfile:
+#   - `tls internal` instead of the internal CA certificate;
+#   - no HSTS: avoid pinning "HTTPS required" in the browser
+#     for this host name during tests (one-year HSTS cache).
 
-# Un nom canonique, et des alias facultatifs (TIAI_SERVER_ALIASES, séparés par
-# des espaces : « tiai 10.0.0.5 »). Un alias n'est servi qu'en redirection vers
-# le nom canonique : la console garde la session dans le stockage du
-# navigateur, qui est propre à chaque origine — deux noms feraient deux
-# sessions. En HTTPS, le certificat doit porter l'alias dans ses SAN.
+# One canonical name, and optional aliases (TIAI_SERVER_ALIASES, separated by
+# spaces: "tiai 10.0.0.5"). An alias is only served as a redirect to
+# the canonical name: the console keeps the session in the browser's
+# storage, which is specific to each origin — two names would make two
+# sessions. Over HTTPS, the certificate must carry the alias in its SANs.
 {$TIAI_SERVER_NAME:tiai.natimai.local} {$TIAI_SERVER_ALIASES} {
 	tls internal
 
-	# Mêmes en-têtes qu'en prod (hors HSTS) pour valider la CSP en dev.
+	# Same headers as in production (except HSTS) to validate the CSP in dev.
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
@@ -28,19 +28,19 @@
 		-Server
 	}
 
-	# Un alias (ou un hôte autre que le nom canonique) est renvoyé vers le nom
-	# canonique, même chemin.
+	# An alias (or a host other than the canonical name) is redirected to the
+	# canonical name, same path.
 	@alias not host {$TIAI_SERVER_NAME:tiai.natimai.local}
 	redir @alias https://{$TIAI_SERVER_NAME:tiai.natimai.local}{uri} permanent
 
 	# API backend
 	handle /api/* {
-		# Plafond de taille d'une requête, refusée en 413 avant d'atteindre le
-		# backend. Le plus gros envoi légitime est le heartbeat qui porte
-		# l'inventaire complet d'un poste (quelques centaines de Kio) ; 8 Mo
-		# laissent une marge d'un ordre de grandeur sans laisser un agent
-		# défaillant ou hostile pousser des centaines de Mo dans l'API.
-		# Sauf le dépôt des fichiers d'un paquet de déploiement (cf. Caddyfile).
+		# Request size cap, refused with 413 before reaching the
+		# backend. The largest legitimate upload is the heartbeat carrying
+		# a computer's full inventory (a few hundred KiB); 8 MB
+		# leaves an order of magnitude of margin without letting a faulty
+		# or hostile agent push hundreds of MB into the API.
+		# Except uploading the files of a deployment package (see Caddyfile).
 		@package_upload {
 			method POST
 			path_regexp ^/api/v1/packages/[0-9a-fA-F-]+/files$
@@ -72,7 +72,7 @@
 		}
 	}
 
-	# Console (build Quasar servi par nginx)
+	# Console (Quasar build served by nginx)
 	handle {
 		reverse_proxy frontend:80 {
 			transport http {
@@ -84,10 +84,10 @@
 	encode gzip
 }
 
-# Tout ce qui arrive en HTTP sous un autre nom — « tiai » tapé dans la barre
-# d'adresse, l'adresse IP — est renvoyé vers la console, sans certificat à
-# présenter puisque la réponse part en clair. Le nom canonique lui-même est
-# déjà redirigé par Caddy (HTTPS automatique).
+# Anything arriving over HTTP under another name — "tiai" typed in the address
+# bar, the IP address — is redirected to the console, with no certificate to
+# present since the response is sent in cleartext. The canonical name itself is
+# already redirected by Caddy (automatic HTTPS).
 http:// {
 	redir https://{$TIAI_SERVER_NAME:tiai.natimai.local}{uri} permanent
 }

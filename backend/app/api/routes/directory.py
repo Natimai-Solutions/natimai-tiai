@@ -1,7 +1,9 @@
-"""The directory as the readers read it (plan-lecture-annuaire.md, mode
-``relay``): its state for the Paramètres page, the designation of readers,
-and the confirmation of a reading that would move many postes."""
+"""The directory as the server reads it (plan-lecture-annuaire.md): its
+state for the Paramètres page, the designation of readers (mode ``relay``),
+« Tester la connexion » (mode ``ldap``), and the confirmation of a reading
+that would move many postes."""
 
+import asyncio
 import uuid
 from datetime import datetime
 
@@ -17,6 +19,8 @@ from app.core.errors import AppError, ErrorCode
 from app.features.audit import crud as audit
 from app.features.base import utcnow
 from app.features.directory import crud as directory_crud
+from app.features.directory import ldap as directory_ldap
+from app.features.directory import sync as directory_sync
 from app.features.directory.models import DirectoryDomain
 from app.features.machine.models import Machine
 from app.features.user.permissions import Action, Resource
@@ -59,6 +63,21 @@ class DomainOut(BaseModel):
     readers: list[ReaderOut] = []
 
 
+class LdapOut(BaseModel):
+    """Mode ``ldap``: where the server reads, and how the last attempt went.
+    Never the password."""
+
+    urls: list[str]
+    bind_dn: str
+    base_dn: str
+    ca_file: bool
+    plaintext_allowed: bool
+    last_attempt_at: datetime | None
+    last_success_at: datetime | None
+    objects_read: int | None
+    error: str | None
+
+
 class DirectoryOut(BaseModel):
     mode: str
     sync_minutes: int
@@ -76,6 +95,11 @@ class DirectoryOut(BaseModel):
     # The account is confined to some places: the parc's directory state is
     # not its to read.
     restricted: bool = False
+    ldap: LdapOut | None = None
+    # The wake relays (plan §4.2): whether the server hands wakes to postes,
+    # and whether those it cannot place on the target's site are left out.
+    wol_relay: bool = False
+    wol_relay_verified_only: bool = False
 
 
 def _reader(m: Machine) -> ReaderOut:
@@ -186,6 +210,50 @@ async def directory_state(session: SessionDep, scope: CurrentScope) -> Directory
         ],
         domains_without_reader=sorted(d for d in declared if d and d not in by_netbios),
         status_counts={str(k): int(v) for k, v in counts.items()},
+        ldap=await _ldap_out(session) if directory_crud.ldap_mode() else None,
+        wol_relay=env.WOL_RELAY_ENABLED,
+        wol_relay_verified_only=env.WOL_RELAY_VERIFIED_ONLY,
+    )
+
+
+async def _ldap_out(session: SessionDep) -> LdapOut:
+    state = await directory_sync.ldap_state(session)
+    return LdapOut(
+        urls=directory_ldap.urls(),
+        bind_dn=env.LDAP_BIND_DN,
+        base_dn=env.LDAP_BASE_DN,
+        ca_file=bool(env.LDAP_CA_FILE),
+        plaintext_allowed=env.LDAP_ALLOW_PLAINTEXT,
+        last_attempt_at=state.attempt_at,
+        last_success_at=state.ok_at,
+        objects_read=state.objects,
+        error=state.error,
+    )
+
+
+class LdapTestOut(BaseModel):
+    ok: bool
+    # unreachable, certificate, credentials, base_not_found,
+    # domain_unreadable, error — one sentence each in the console.
+    code: str | None = None
+    domain: str | None = None
+    netbios_name: str | None = None
+
+
+@router.post("/test", response_model=LdapTestOut, dependencies=[_WRITE])
+async def test_ldap(scope: CurrentScope) -> LdapTestOut:
+    """« Tester la connexion » (mode ``ldap``): reach a DC, bind with the
+    service account, find the base, name the domain. Reads nothing else,
+    files nothing. The answer is a code, never the server's own words."""
+    _whole_parc(scope)
+    if not directory_crud.ldap_mode():
+        raise AppError(code=ErrorCode.DIRECTORY_NOT_LDAP, status_code=409)
+    outcome = await asyncio.to_thread(directory_ldap.check_connection)
+    return LdapTestOut(
+        ok=outcome.ok,
+        code=outcome.code,
+        domain=outcome.domain,
+        netbios_name=outcome.netbios_name,
     )
 
 
@@ -213,6 +281,9 @@ async def designate_reader(
     _whole_parc(scope)
     if not directory_crud.enabled():
         raise AppError(code=ErrorCode.DIRECTORY_OFF, status_code=409)
+    if not directory_crud.relay_mode():
+        # Mode ``ldap``: the server reads for everyone.
+        raise AppError(code=ErrorCode.DIRECTORY_NOT_RELAY, status_code=409)
     machine = await _require_machine(session, machine_id, scope)
     directory_crud.designate(machine, utcnow())
     if not directory_crud.reader_ok(machine):

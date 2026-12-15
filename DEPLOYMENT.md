@@ -1,5 +1,7 @@
 # Tia'i — Déploiement & configuration
 
+*English version: [DEPLOYMENT.en.md](DEPLOYMENT.en.md)*
+
 Comment lever la stack selon le niveau de TLS souhaité, quelles variables
 d'environnement renseigner côté serveur et quels paramètres pousser côté agent.
 
@@ -225,7 +227,7 @@ Un `noProxy` dans `config.json` n'atteint pas les services de la stack, dont
 
 ## Générer les secrets
 
-Quatre valeurs du `.env` doivent être générées aléatoirement — format recommandé
+Six valeurs du `.env` doivent être générées aléatoirement — format recommandé
 **32 octets en hexadécimal**, qui évite tout problème de quoting et d'encodage :
 
 | Variable | Usage | Conséquence d'une valeur faible |
@@ -239,14 +241,14 @@ Quatre valeurs du `.env` doivent être générées aléatoirement — format rec
 
 ```bash
 # Linux / macOS / Git Bash
-for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD; do
+for v in SECRET_KEY ENROLLMENT_SECRET POSTGRES_PASSWORD POSTGRES_APP_PASSWORD FIRST_ADMIN_PASSWORD TOTP_ENCRYPTION_KEY; do
   echo "$v=$(openssl rand -hex 32)"
 done
 ```
 
 ```powershell
 # Windows — générateur cryptographique .NET, pas Get-Random
-'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD' | ForEach-Object {
+'SECRET_KEY','ENROLLMENT_SECRET','POSTGRES_PASSWORD','POSTGRES_APP_PASSWORD','FIRST_ADMIN_PASSWORD','TOTP_ENCRYPTION_KEY' | ForEach-Object {
     $b = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
     "$_=" + [System.BitConverter]::ToString($b).Replace('-','').ToLower()
@@ -380,10 +382,19 @@ Il n'est jamais committé.
 | `APPROVAL_THRESHOLD` | `40` | Nombre de postes (2 à 10 000) au-delà duquel l'approbation s'applique, compté par envoi sur les postes réellement visés. **Valeur initiale seulement** |
 | `APPROVAL_TTL_HOURS` | `24` | Durée (1 à 168 h) pendant laquelle une demande attend sa décision avant d'expirer. **Valeur initiale seulement** |
 | `APPROVAL_RETENTION_DAYS` | `180` | Conservation d'une demande d'approbation close, purgée chaque matin ; le journal d'audit en garde la trace au-delà |
-| `DIRECTORY_VERIFY` | `off` | `relay` : des postes désignés lisent l'annuaire de leur domaine avec leur compte machine, et le serveur range les salles et vérifie la déclaration des agents d'après cette lecture (voir « Lire l'annuaire au lieu de croire les agents »). `off` : la déclaration des agents est crue. `ldap` n'existe pas encore |
+| `DIRECTORY_VERIFY` | `off` | `relay` : des postes désignés lisent l'annuaire de leur domaine avec leur compte machine, et le serveur range les salles et vérifie la déclaration des agents d'après cette lecture (voir « Lire l'annuaire au lieu de croire les agents »). `ldap` : le serveur lit lui-même l'annuaire d'un domaine avec un compte de service en lecture seule (variables `LDAP_*` ci-dessous). `off` : la déclaration des agents est crue |
 | `DIRECTORY_SYNC_MINUTES` | `60` | Intervalle entre deux lectures demandées à chaque lecteur (5 à 1 440) |
 | `DIRECTORY_STALE_HOURS` | `72` | Au-delà, un domaine non relu ne vérifie plus rien : ses postes passent « périmés » |
 | `DIRECTORY_CONFIRM_MOVES` | `20` | Une lecture qui déplacerait plus de postes que ce seuil attend la confirmation d'un administrateur (Paramètres → Annuaire) |
+| `DIRECTORY_SITE_WINDOW_MINUTES` | `30` | Mode `relay` : durée pendant laquelle l'adresse d'où un lecteur a été vu désigne son site, pour les relais Wake-on-LAN vérifiés |
+| `LDAP_URL` | *(vide)* | Mode `ldap` : contrôleurs **d'un seul domaine**, séparés par des virgules, essayés dans l'ordre. `ldaps://` (636) ou `ldap://` avec StartTLS obligatoire |
+| `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | *(vides)* | Mode `ldap` : compte de service en lecture seule (bind simple). Le mot de passe n'est jamais renvoyé par l'API ni écrit dans les journaux |
+| `LDAP_BASE_DN` | *(vide)* | Mode `ldap` : racine des objets ordinateurs lus, par exemple `OU=Postes,DC=lycee,DC=local` |
+| `LDAP_CA_FILE` | *(vide)* | Mode `ldap` : AC (PEM) qui a signé le certificat des contrôleurs, montée dans le conteneur. Vide : AC du système |
+| `LDAP_ALLOW_PLAINTEXT` | `false` | Mode `ldap` : autorise `ldap://` **sans** StartTLS. Déconseillé : le mot de passe du compte circule en clair |
+| `LDAP_TIMEOUT_SECONDS` | `15` | Mode `ldap` : délai par opération (connexion, bind, page de recherche) |
+| `WOL_RELAY_UNVERIFIED_GRACE_SECONDS` | `180` | Relais Wake-on-LAN, avec la lecture de l'annuaire : délai d'un relais que le serveur ne peut pas situer sur le site de la cible, quand il peut en situer d'autres |
+| `WOL_RELAY_VERIFIED_ONLY` | `false` | `true` : un relais que le serveur ne peut pas situer sur le site de la cible ne relaie pas du tout |
 | `ROOM_SOURCE` | `manual` | Comment les postes sont rangés en salles. `manual` : depuis la console, à la main. `ad_ou` : par l'**unité d'organisation** qui contient l'objet ordinateur — l'agent lit son propre DN dans le registre, sans interroger l'annuaire — une salle par OU, nommée comme elle. `ad_location` : par l'attribut **Emplacement** de l'objet ordinateur (onglet Emplacement d'ADUC), que l'agent lit via ADSI. Dans les deux modes annuaire, le rattachement manuel est verrouillé ; les salles créées gardent nom, bâtiment et notes modifiables. Après un changement de ce réglage, « Resynchroniser depuis l'annuaire » sur la page Salles reclasse tout le parc d'un coup |
 | `AGENT_EXPECTED_VERSION` | *(vide)* | Version d'agent de référence pour le filtre « agent obsolète », la carte du tableau de bord et l'alerte de la fiche. Vide : la référence est la **plus haute version remontée par le parc** — juste le lendemain d'un déploiement, sans appel à GitHub. À fixer quand on déploie d'abord sur un groupe pilote, pour ne pas voir tout le reste du parc signalé en retard. **Valeur initiale seulement** : modifiable dans Paramètres, sans redémarrage |
 
@@ -735,6 +746,15 @@ porte alors `approval_id` (la demande), `approval_expires_at` et
 dire « rien à faire ». Un script lit `approval_id` (et le statut HTTP), pas
 `count`. Renvoyer la même requête tant qu'elle attend redonne la même demande.
 
+**Erreurs de l'API.** Toute erreur répond `{"error": {"code", "message",
+"details"}}`. Le **`code`** (`package.invalid`, `auth.permission.denied`…) et
+les **`details`** sont le contrat : un script décide sur eux, et sur le statut
+HTTP. Le **`message`** est un texte technique en anglais, pour les journaux et
+la mise au point, qui peut changer d'une version à l'autre : ne jamais le
+comparer. Là où l'erreur a une cause précise, `details.cause` la donne en
+`{"code", "params"}` ; `details.reason`, quand il existe, garde la phrase
+française des versions précédentes et sera retiré dans une version annoncée.
+
 Pour **déconnecter tout le monde** d'un coup (clé `SECRET_KEY` divulguée, poste
 compromis), changer `SECRET_KEY` puis fermer toutes les sessions — sans
 `TOTP_ENCRYPTION_KEY`, cela efface aussi en pratique tous les seconds facteurs
@@ -993,7 +1013,7 @@ contient des fichiers (base neuve ou vidée).
 photo de panne ne se reconstruit pas (§ « Sauvegardes et restauration »).
 
 Dans la console, les pièces jointes s'ajoutent dans le dialogue d'une ligne du
-journal (fiche du poste, onglet « Interventions » ; droits de l'intervention :
+journal (fiche du poste, onglet « Historique » ; droits de l'intervention :
 `intervention:read` pour voir et télécharger, `intervention:write` pour ajouter
 et supprimer). Une photo JPEG ou WebP est toujours redessinée avant l'envoi
 (2 560 px de côté au plus, JPEG 0,85), ce qui en retire l'EXIF ; un PNG l'est
@@ -1062,7 +1082,7 @@ serveur »), qui échouerait de la même façon : l'image embarque le `pg_dump` 
 Vérifier que ça tourne :
 
 ```bash
-docker compose logs db-backup     # « sauvegarde OK : tiai-20260825-... »
+docker compose logs db-backup     # « backup OK: tiai-20260825-... »
 sudo ls -lh backups/              # dumps en -rw------- (root), dossier en drwx------
 ```
 
@@ -1102,15 +1122,15 @@ incrémentale — un fichier déjà copié, en clair ou en `.age`, est seulement
 est alors remplacée, puis supprimée). Le dossier est en `700`, chaque fichier
 en `600`. Une copie que le volume ne contient plus n'est plus touchée et part
 après `BACKUP_KEEP_DAYS` jours : un dump de 14 jours retrouve ses photos. Une
-copie qui échoue est dite au journal (« ECHEC de la copie des pièces
-jointes ») et rien n'est purgé ; sans le volume (compose d'avant cette
+copie qui échoue est dite au journal (« FAILED: attachment
+copy ») et rien n'est purgé ; sans le volume (compose d'avant cette
 version), une ligne le dit et le dump continue seul. **Volume vide** : la
 base dit ce qu'il en est (`psql`, le nombre de lignes de
 `intervention_attachments`). Elle référence encore des pièces jointes (volume
 perdu, base restaurée avant « Remettre les pièces jointes ») ou ne peut pas
 répondre (table pas encore créée, base injoignable) : rien n'est purgé, et le
-journal le dit (« volume vide, N référencée(s) en base », « volume vide et
-base muette »). Elle n'en référence aucune (la dernière a été supprimée) : la
+journal le dit (« empty volume, N referenced in the database », « empty volume and
+database silent »). Elle n'en référence aucune (la dernière a été supprimée) : la
 purge a lieu comme d'habitude, et les copies des photos supprimées — des
 données personnelles, EXIF compris — partent après `BACKUP_KEEP_DAYS` jours.
 
@@ -1158,13 +1178,13 @@ puis `docker compose up -d db-backup` (la variable change : Compose recrée le
 service, qui fait aussitôt un dump). Le journal le dit :
 
 ```bash
-docker compose logs --tail 5 db-backup   # « sauvegarde OK : tiai-….dump.age (…, chiffrée) »
+docker compose logs --tail 5 db-backup   # « backup OK: tiai-….dump.age (…, encrypted) »
 ```
 
 Si le chiffrement est demandé mais impossible — clé illisible, clé privée
 collée par erreur (refusée : la retirer, et la tenir pour compromise), image
 sans `age` —, le service **n'écrit aucun dump**, ni en clair ni chiffré, ne
-purge rien, s'arrête sur une ligne `ECHEC : …` qui dit pourquoi, et redémarre
+purge rien, s'arrête sur une ligne `FAILED: …` qui dit pourquoi, et redémarre
 en boucle (`docker compose ps` : *Restarting*) jusqu'à correction. Les dumps
 en clair d'avant le réglage restent : les quotidiens partent à leur échéance
 (`BACKUP_KEEP_DAYS`), les manuels sont à effacer à la main, ainsi que leurs
@@ -1378,7 +1398,7 @@ docker compose up -d --force-recreate caddy db-backup   # relisent Caddyfile et 
 # 6. Vérifier.
 docker compose ps                   # tous les services « healthy » en 2 min
 docker compose exec caddy grep max_size /etc/caddy/Caddyfile   # celui de la release (v1.2.1 : 2050MiB et 8MB)
-docker compose logs --tail 5 db-backup   # « sauvegarde OK : … » (« , chiffrée » si configuré), sans « ATTENTION » ni « ECHEC »
+docker compose logs --tail 5 db-backup   # « backup OK: … » (« , encrypted » si configuré), sans « WARNING » ni « FAILED »
 ls -ld .env backups                 # -rw------- et drwx------
 ```
 
@@ -1528,7 +1548,7 @@ déjà approuvée sur les postes du domaine.
 **Certificat public** (OV/EV d'une autorité commerciale, utile hors domaine) :
 depuis 2023 leur clé privée doit rester dans un module matériel et ne s'exporte
 plus en PFX. Il faut alors signer par le service de l'autorité ou par Azure
-Trusted Signing, ce que ce script ne fait pas : remplacer l'étape « Signer » du
+Trusted Signing, ce que ce script ne fait pas : remplacer les étapes « Sign the .exe files » et « Sign the .msi files » du
 workflow par l'action de l'éditeur.
 
 **Essayer sans publier** : *Actions → Release → Run workflow* construit et signe
@@ -1667,7 +1687,7 @@ vers le VLAN d'un lycée. Ce que ce serveur a, en revanche, c'est le parc
 lui-même : chaque poste encore allumé sur le site est une machine du bon
 domaine de diffusion.
 
-`WOL_RELAY_ENABLED=true` change donc ce que fait le bouton « Réveiller » :
+`WOL_RELAY_ENABLED=true` change donc ce que fait le bouton « Réveiller le poste » :
 
 1. le serveur **n'émet plus rien** ; il met le réveil en file, sur la fiche du
    poste visé, comme une commande ordinaire (`wake_on_lan`, statut « en
@@ -2136,10 +2156,47 @@ rien écrire, combien de postes changeront de salle et combien de salles seront
 créées, et demande confirmation avant de lancer le reclassement (tracé dans le
 journal d'audit).
 
-**Lire l'annuaire au lieu de croire les agents** (`DIRECTORY_VERIFY=relay`).
-Par défaut, l'OU, le DN et l'emplacement qui rangent un poste sont ceux que son
-agent déclare : un poste forgé avec le secret du parc peut donc se ranger dans
-la salle d'un autre. En mode `relay`, des postes **désignés** dans la console
+**Lire l'annuaire au lieu de croire les agents** (`DIRECTORY_VERIFY=ldap` ou
+`relay`). Par défaut, l'OU, le DN et l'emplacement qui rangent un poste sont
+ceux que son agent déclare : un poste forgé avec le secret du parc peut donc se
+ranger dans la salle d'un autre. Deux façons de lire l'annuaire :
+
+- **`ldap`**, pour un serveur qui voit un contrôleur de domaine (même réseau ou
+  VPN) : le serveur lit lui-même **un** domaine, avec un compte de service ;
+- **`relay`**, pour un serveur hébergé ailleurs, sans route vers un contrôleur :
+  des postes désignés lisent pour les autres. Plusieurs domaines possibles.
+
+Les statuts, les salles, les relais et les garde-fous ci-dessous valent pour
+les deux modes, sauf mention contraire.
+
+*Mode `ldap`.* Toutes les `DIRECTORY_SYNC_MINUTES`, le worker se connecte au
+premier contrôleur de `LDAP_URL` qui répond (LDAPS, ou StartTLS sur `ldap://` ;
+certificat vérifié avec `LDAP_CA_FILE`), lit l'identité du domaine (SID, nom
+DNS, nom NetBIOS), la table sous-réseaux → sites AD et, sous `LDAP_BASE_DN`,
+les mêmes attributs que le mode `relay`. Une lecture complète à chaque fois :
+quelques secondes pour quelques milliers d'objets, et c'est elle qui voit un
+objet supprimé. Une lecture qui échoue est retentée au bout de 5 minutes.
+
+- **Compte de service** : un compte utilisateur ordinaire du domaine suffit —
+  les utilisateurs authentifiés lisent par défaut les objets ordinateurs, la
+  partition de configuration (noms NetBIOS, sous-réseaux et sites) et le SID du
+  domaine. Aucun droit d'écriture, aucune délégation ; mot de passe qui
+  n'expire pas, ou à renouveler dans le `.env`. Le serveur n'écrit jamais dans
+  l'annuaire.
+- **Certificat** : copier l'AC de l'établissement (PEM) à côté du `.env`,
+  la monter dans les conteneurs `backend` et `worker` (par exemple
+  `./ldap-ca.pem:/run/tiai/ldap-ca.pem:ro`) et la nommer dans `LDAP_CA_FILE`.
+  Le nom du contrôleur dans `LDAP_URL` doit être celui de son certificat.
+- **Tester** : Paramètres → Annuaire, « Tester la connexion », dit en une
+  phrase si le contrôleur est injoignable, si son certificat est refusé, si les
+  identifiants sont refusés ou si la racine est introuvable. La même page donne
+  la dernière lecture réussie, le nombre d'objets lus et l'erreur de la
+  dernière tentative. Le démarrage est refusé sur une configuration incomplète
+  ou une URL qui n'est ni `ldaps://` ni `ldap://`.
+- Pas de lecteur à désigner dans ce mode : la fiche montre la comparaison
+  agent / annuaire, sans le bouton de désignation.
+
+*Mode `relay`.* Des postes **désignés** dans la console
 (fiche du poste, onglet Identité, « Désigner comme lecteur d'annuaire » ; droit
 `settings:write`) lisent les objets ordinateurs de leur domaine, avec leur
 **compte machine** (aucun compte de service ni mot de passe à fournir), et le
@@ -2190,8 +2247,30 @@ serveur range les salles d'après cette lecture.
 - **Dépannage** : le résultat de la commande « Lecture de l'annuaire » dans
   l'historique du lecteur donne le nombre d'objets lus, ou l'erreur (contrôleur
   de domaine injoignable, délai de 5 minutes dépassé, lecture refusée par le
-  serveur). Le mode `ldap` (le serveur interroge lui-même un contrôleur de
-  domaine) n'existe pas encore.
+  serveur). En mode `ldap`, l'erreur est sur la page Paramètres → Annuaire.
+- **Postes périmés** : un objet ordinateur désactivé ou supprimé de l'annuaire
+  passe le poste « périmé », sans révoquer son jeton. Le filtre « Annuaire :
+  périmé » de la liste (lien « Voir les postes périmés » de Paramètres →
+  Annuaire) propose sur chaque ligne « Révoquer le jeton », en un clic et une
+  confirmation (droit `machine:write`).
+- **Relais Wake-on-LAN vérifiés** (avec `WOL_RELAY_ENABLED`) : le serveur garde
+  l'adresse d'où vient chaque battement de chaque poste. En mode `ldap`, un
+  relais est « vérifié » s'il est vérifié dans l'annuaire, si l'adresse d'où il
+  vient est celle qu'il déclare, et si son sous-réseau désigne le même site AD
+  que la dernière adresse de la cible. En mode `relay`, s'il est vérifié dans
+  l'annuaire et vient de la même adresse de sortie que la cible, adresse d'où un
+  lecteur de leur domaine a été vu dans les `DIRECTORY_SITE_WINDOW_MINUTES`
+  dernières minutes. Les relais vérifiés passent en premier ; les autres
+  attendent `WOL_RELAY_UNVERIFIED_GRACE_SECONDS`, et le compte rendu du réveil
+  dit « poste non vérifié » (`WOL_RELAY_VERIFIED_ONLY=true` les écarte). Un poste
+  « périmé » ne relaie pas. Quand rien ne permet de situer la cible (aucune
+  lecture, adresse dans aucun sous-réseau connu, aucun lecteur vu de son
+  adresse), tous les relais sont traités comme avant. Limites : un site qui sort
+  par plusieurs accès Internet ne reconnaît que les postes sortant par celui de
+  son lecteur ; une adresse de sortie partagée entre abonnés (CGNAT) fait
+  reconnaître un poste d'un autre abonné ; derrière un VPN qui traduit les
+  adresses, le mode `ldap` ne peut plus vérifier les relais, qui passent alors
+  après le délai.
 
 **Vérifications et maintenance.** « Mes tâches » réunit, pour chaque compte, les
 vérifications qu'on lui a affectées et les salles et postes dont il est

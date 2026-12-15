@@ -112,6 +112,10 @@ const fr = {
   'report.no_machine': 'Ce signalement ne porte sur aucun poste : clore ou rejeter',
   'directory.reading_refused': 'Lecture d’annuaire refusée',
   'directory.off': 'La lecture de l’annuaire est désactivée sur ce serveur (DIRECTORY_VERIFY)',
+  'directory.not_relay':
+    'Le serveur lit lui-même l’annuaire (DIRECTORY_VERIFY=ldap) : il n’y a pas de lecteur à désigner',
+  'directory.not_ldap':
+    'Le serveur ne lit pas lui-même l’annuaire (DIRECTORY_VERIFY n’est pas ldap) : rien à tester',
   'directory.not_eligible':
     'Ce poste ne peut pas lire l’annuaire : il doit être dans un domaine, avec un jeton valide et une identité confirmée',
   'directory.domain_not_found': 'Domaine inconnu',
@@ -283,6 +287,10 @@ const en: Record<keyof typeof fr, string> = {
   'report.no_machine': 'This report is about no computer: close or reject it',
   'directory.reading_refused': 'Directory reading refused',
   'directory.off': 'Directory reading is turned off on this server (DIRECTORY_VERIFY)',
+  'directory.not_relay':
+    'The server reads the directory itself (DIRECTORY_VERIFY=ldap): there is no reader to designate',
+  'directory.not_ldap':
+    'The server does not read the directory itself (DIRECTORY_VERIFY is not ldap): nothing to test',
   'directory.not_eligible':
     'This computer cannot read the directory: it must be in a domain, with a valid token and a confirmed identity',
   'directory.domain_not_found': 'Unknown domain',

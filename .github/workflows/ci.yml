@@ -20,11 +20,11 @@ jobs:
   backend:
     name: Backend (lint · types · tests · coverage)
     runs-on: ubuntu-latest
-    # Pytest seul prenait 38 min 37 s au 26/11 (2 180 tests) et près de 50 min
-    # début décembre ; 14 min 47 s au 04/12 depuis que la suite hache au coût
-    # minimal et vide les tables au lieu de recréer le schéma
-    # (tests/conftest.py). 40 min laissent la marge d'un runner lent sans
-    # laisser tourner une suite bloquée des heures.
+    # Pytest alone took 38 min 37 s on 26/11 (2,180 tests) and nearly 50 min
+    # in early December; 14 min 47 s on 04/12 since the suite hashes at minimum
+    # cost and empties the tables instead of recreating the schema
+    # (tests/conftest.py). 40 min leaves headroom for a slow runner without
+    # letting a stuck suite run for hours.
     timeout-minutes: 40
     permissions:
       contents: read
@@ -50,8 +50,8 @@ jobs:
 
     env:
       TIAI_TEST_DATABASE_URL: postgresql+psycopg://tiai:tiai@localhost:5432/tiai_test
-      # Sans base, les tests d'API seraient sautés et la CI resterait verte :
-      # ici, une variable manquante est une erreur (tests/conftest.py).
+      # Without a database, the API tests would be skipped and CI would stay green:
+      # here, a missing variable is an error (tests/conftest.py).
       TIAI_REQUIRE_TEST_DB: "1"
       # Whether the optional PAT (scope `gist`) for the coverage badge exists —
       # a boolean, not the token: the PAT itself only reaches the badge step
@@ -71,18 +71,18 @@ jobs:
       - name: Sync dependencies
         run: uv sync --frozen
 
-      # tests/test_backup_script.py lance deploy/backup/backup.sh pour de vrai :
-      # chiffrement avec age, et sous le shell du conteneur (busybox ash) ; il
-      # rejoue aussi la restauration de DEPLOYMENT.md (psql, pg_dump,
-      # pg_restore) sur le service postgres. Sans ces outils, ces tests
-      # étaient sautés en silence ; ici (CI posé), leur absence les fait
-      # échouer. La restauration se rejoue avec les outils de la version du
-      # service (16), comme db-backup prend l'image de db : ceux du runner
-      # sont plus récents et écrivent des réglages qu'un serveur 16 refuse
-      # (SET transaction_timeout), et l'archive Ubuntu du runner n'a pas de
-      # client 16. Ils viennent donc de l'image postgres:16-alpine du service,
-      # par de petits lanceurs que TIAI_PG_BIN désigne au test.
-      - name: Outils des tests de sauvegarde (age, busybox, client PostgreSQL)
+      # tests/test_backup_script.py runs deploy/backup/backup.sh for real:
+      # encryption with age, and under the container's shell (busybox ash); it
+      # also replays the restore from DEPLOYMENT.en.md (psql, pg_dump,
+      # pg_restore) against the postgres service. Without these tools, those
+      # tests used to be skipped silently; here (CI set), their absence makes
+      # them fail. The restore is replayed with the tools of the service's
+      # version (16), just as db-backup uses the db image: the runner's tools
+      # are newer and write settings a version 16 server rejects
+      # (SET transaction_timeout), and the runner's Ubuntu archive has no
+      # version 16 client. So they come from the service's postgres:16-alpine
+      # image, through small wrappers that TIAI_PG_BIN points the test to.
+      - name: Backup test tools (age, busybox, PostgreSQL client)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age busybox-static postgresql-client
@@ -99,11 +99,11 @@ jobs:
           age --version && busybox | head -n 1 && psql --version
           "$bin/pg_dump" --version && "$bin/pg_restore" --version && "$bin/psql" --version
 
-      # La base du service est jetable : sans écriture synchrone, vider les
-      # tables entre deux tests (tests/conftest.py) coûte deux fois moins. Les
-      # trois réglages se rechargent à chaud ; l'étape échoue si le serveur ne
-      # les a pas pris, plutôt que de laisser la suite ralentir sans bruit.
-      - name: Base de test sans écriture synchrone
+      # The service database is disposable: without synchronous writes, emptying
+      # the tables between two tests (tests/conftest.py) costs half as much. The
+      # three settings reload live; the step fails if the server has not
+      # applied them, rather than letting the suite slow down silently.
+      - name: Test database without synchronous writes
         env:
           PGPASSWORD: tiai
         run: |
@@ -116,7 +116,7 @@ jobs:
             [ "$(psql -X -At -h localhost -U tiai -d tiai_test -c 'SHOW fsync')" = off ] && exit 0
             sleep 1
           done
-          echo "::error::fsync est resté actif sur la base de test" && exit 1
+          echo "::error::fsync is still on for the test database" && exit 1
 
       - name: Ruff format
         run: uv run ruff format --check
@@ -137,7 +137,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository
         uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
         with:
-          title: Couverture backend
+          title: Backend coverage
           pytest-xml-coverage-path: backend/coverage.xml
           unique-id-for-comment: backend
 
@@ -153,7 +153,7 @@ jobs:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: 80b72bc52448a36bc1a08370a68c88a1
           filename: tiai-coverage-backend.json
-          label: couverture backend
+          label: backend coverage
           message: ${{ steps.cov.outputs.pct }}%
           valColorRange: ${{ steps.cov.outputs.pct }}
           minColorRange: 30
@@ -184,9 +184,9 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
-      # -race : la boucle de polling et le worker de commandes tournent sur des
-      # goroutines distinctes et partagent client HTTP, file locale et table des
-      # commandes en vol.
+      # -race: the polling loop and the command worker run on separate
+      # goroutines and share the HTTP client, the local queue and the table of
+      # in-flight commands.
       - name: Tests
         run: go test -race ./...
 
@@ -199,12 +199,12 @@ jobs:
           GOARCH: amd64
 
   agent-windows:
-    name: Agent (tests Windows)
-    # Les *_windows_test.go (scripts PowerShell parsés par PowerShell lui-même,
-    # encodage des sorties System32, DPAPI, DACL) ne compilent que sous
-    # Windows : le job Linux ci-dessus ne les a jamais exécutés. Aucun ne
-    # suppose Defender, un domaine ni le Security Center ; les tests de DACL
-    # visent une clé HKCU et un dossier temporaires, jamais HKLM.
+    name: Agent (Windows tests)
+    # The *_windows_test.go files (PowerShell scripts parsed by PowerShell itself,
+    # encoding of System32 outputs, DPAPI, DACL) only compile on
+    # Windows: the Linux job above never ran them. None of them
+    # assumes Defender, a domain or the Security Center; the DACL tests
+    # target a temporary HKCU key and folder, never HKLM.
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -222,8 +222,8 @@ jobs:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
 
-      # Sans -race : sous Windows il exige cgo et une toolchain C ; les courses
-      # sont déjà traquées par le job Linux, sur le même code partagé.
+      # No -race: on Windows it requires cgo and a C toolchain; races are
+      # already tracked down by the Linux job, on the same shared code.
       - name: Tests
         run: go test -count=1 ./...
 
@@ -253,10 +253,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # npm 11, pas le npm 10 livré avec Node 22 : Dependabot écrit
-      # package-lock.json avec npm 11, et `npm ci` sous npm 10 refuse ce verrou
-      # (« Missing: … from lock file »). `engines.npm` de package.json le
-      # rappelle en local.
+      # npm 11, not the npm 10 shipped with Node 22: Dependabot writes
+      # package-lock.json with npm 11, and `npm ci` under npm 10 rejects that lockfile
+      # ("Missing: … from lock file"). `engines.npm` in package.json enforces
+      # it locally.
       - name: Setup npm 11
         run: npm install -g npm@11
 
@@ -278,8 +278,8 @@ jobs:
       - name: Tests (+ coverage)
         run: npm run test:coverage
 
-      # Le typecheck ne compile pas la SPA : une erreur de bundling (import
-      # dynamique, asset, config Quasar) ne se voit qu'ici.
+      # The typecheck does not build the SPA: a bundling error (dynamic
+      # import, asset, Quasar config) only shows up here.
       - name: Build
         run: npm run build
 
@@ -291,7 +291,7 @@ jobs:
         uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2
         with:
           working-directory: frontend
-          name: Couverture frontend
+          name: Frontend coverage
 
       - name: Read frontend coverage
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAS_GIST_SECRET == 'true'
@@ -306,18 +306,18 @@ jobs:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: 80b72bc52448a36bc1a08370a68c88a1
           filename: tiai-coverage-frontend.json
-          label: couverture frontend
+          label: frontend coverage
           message: ${{ steps.cov.outputs.pct }}%
           valColorRange: ${{ steps.cov.outputs.pct }}
           minColorRange: 30
           maxColorRange: 90
 
   images:
-    name: Images Docker (build)
+    name: Docker images (build)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Ne publie rien : vérifie que les deux Dockerfiles construisent encore,
-    # pour qu'une release ne découvre pas la casse au moment de pousser.
+    # Publishes nothing: checks that both Dockerfiles still build,
+    # so that a release does not discover the breakage at push time.
     strategy:
       matrix:
         component: [backend, frontend]
@@ -338,7 +338,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
   e2e:
-    name: Console (bout en bout)
+    name: Console (end-to-end)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The console in a real browser against the real stack, as Compose runs it
@@ -350,16 +350,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Préparer la stack de test
+      - name: Prepare the test stack
         working-directory: deploy
         run: |
           cp .env.example .env
           sed -i 's/^TIAI_SERVER_NAME=.*/TIAI_SERVER_NAME=localhost/; s/^ENVIRONMENT=.*/ENVIRONMENT=local/' .env
 
-      # Override de dev : `tls internal` (AC locale de Caddy) et secrets
-      # d'exemple acceptés. --build : les images du commit testé, jamais
-      # celles du registre.
-      - name: Démarrer la stack
+      # Dev override: `tls internal` (Caddy's local CA) and example secrets
+      # accepted. --build: the images of the commit under test, never
+      # those from the registry.
+      - name: Start the stack
         working-directory: deploy
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait --wait-timeout 300
 
@@ -370,10 +370,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # npm 11, pas le npm 10 livré avec Node 22 : Dependabot écrit
-      # package-lock.json avec npm 11, et `npm ci` sous npm 10 refuse ce verrou
-      # (« Missing: … from lock file »). `engines.npm` de package.json le
-      # rappelle en local.
+      # npm 11, not the npm 10 shipped with Node 22: Dependabot writes
+      # package-lock.json with npm 11, and `npm ci` under npm 10 rejects that lockfile
+      # ("Missing: … from lock file"). `engines.npm` in package.json enforces
+      # it locally.
       - name: Setup npm 11
         run: npm install -g npm@11
 
@@ -381,20 +381,20 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Installer Chromium
+      - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
 
-      - name: Tests de bout en bout
+      - name: End-to-end tests
         working-directory: frontend
         run: npm run test:e2e
 
-      - name: Journaux de la stack (en cas d'échec)
+      - name: Stack logs (on failure)
         if: failure()
         working-directory: deploy
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --no-color --tail 200
 
-      - name: Rapport Playwright (en cas d'échec)
+      - name: Playwright report (on failure)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -404,17 +404,19 @@ jobs:
             frontend/test-results/
           retention-days: 7
 
-  # Le seul statut à exiger dans le ruleset de main : vert quand chaque job
-  # ci-dessus a réussi. Toujours exécuté (if: always()), pour qu'un job en
-  # échec ou annulé le fasse échouer au lieu de le laisser en attente.
+  # The only status to require in the main ruleset: green when every job
+  # above has succeeded. Always run (if: always()), so that a failed or
+  # cancelled job makes it fail instead of leaving it pending.
   ci-green:
+    # This display name is the required status check in the repository
+    # ruleset: do not change it without updating the ruleset.
     name: CI verte
     needs: [backend, agent, agent-windows, frontend, images, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Résultat des jobs
+      - name: Job results
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

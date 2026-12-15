@@ -252,20 +252,20 @@ const en: Translation<typeof fr> = {
   threatNameless: '(no name)',
   emailPreference: {
     none: {
-      label: 'No email',
+      label: 'No e-mail',
       hint: 'Nothing will be sent to you, not even a check assigned to you or the weekly review. Account messages, such as a password reset, still arrive.',
     },
     immediate: {
       label: 'Immediate alert for every threat',
-      hint: 'An email as soon as a computer reports a newly detected threat, plus your tasks: a check assigned to you, the weekly review when maintenance of yours is due. No daily summary.',
+      hint: 'An e-mail as soon as a computer reports a newly detected threat, plus your tasks: a check assigned to you, the weekly review when maintenance of yours is due. No daily summary.',
     },
     digest_events: {
       label: 'Daily summary, only when there is something new',
-      hint: 'One email a day, only on days with something to deal with: an active threat, a critical or important update pending, a computer identity to confirm. It ends with your tasks: checks assigned, maintenance due.',
+      hint: 'One e-mail a day, only on days with something to deal with: an active threat, a critical or important update pending, a computer identity to confirm. It ends with your tasks: checks assigned, maintenance due.',
     },
     digest_daily: {
       label: 'Daily summary, every day',
-      hint: 'An email every morning, even with nothing wrong: the priorities of the day, what changed since the day before, the state of the fleet, then your tasks. “Nothing to report” is information too. The weekly review comes with it when maintenance of yours is due.',
+      hint: 'An e-mail every morning, even with nothing wrong: the priorities of the day, what changed since the day before, the state of the fleet, then your tasks. “Nothing to report” is information too. The weekly review comes with it when maintenance of yours is due.',
     },
   },
   size: {

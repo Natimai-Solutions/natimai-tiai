@@ -98,16 +98,132 @@ def same_subnet(relay: Machine, target: Machine) -> bool:
     return a is not None and a == b
 
 
+# --- Verified relays (plan-lecture-annuaire.md §4.2) ------------------------
+#
+# The location and the address above are the agents' word. With the directory
+# read by the server, it confronts them with what it observes itself: the
+# source address of each heartbeat (``last_client_ip``).
+#
+# * mode ``ldap`` — the server is on the postes' network (or a VPN): the
+#   source address is the poste's own. It must be the address the poste
+#   declares, and the domain's subnets (read with the computers) name its AD
+#   site, which must be the target's.
+# * mode ``relay`` — the server is hosted elsewhere and only sees a site's
+#   egress. A poste is on site when it comes from the address a designated
+#   reader of its domain came from within ``DIRECTORY_SITE_WINDOW_MINUTES``,
+#   and the target came from that same address.
+#
+# Either way the relay must be ``verified`` against the directory itself.
+# Where nothing can be checked for a target — no reading, no subnet holding
+# its address, no reader seen from its egress — every relay is as before.
+
+
+@dataclass(frozen=True)
+class SiteEvidence:
+    """What the server knows of the sites, read once per heartbeat."""
+
+    mode: str
+    # Mode ``ldap``: domain SID → [(subnet, AD site)].
+    subnets: dict[
+        str, list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]]
+    ] = field(default_factory=dict)
+    # Mode ``relay``: domain NetBIOS name (lower) → the readers' recent egress.
+    egress: dict[str, frozenset[str]] = field(default_factory=dict)
+
+
+def _site_of(
+    address: str | None,
+    subnets: list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]],
+) -> str | None:
+    """The AD site of an address: the most specific subnet holding it."""
+    if not address:
+        return None
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+    best: tuple[int, str] | None = None
+    for network, site in subnets:
+        if ip.version == network.version and ip in network:
+            if best is None or network.prefixlen > best[0]:
+                best = (network.prefixlen, site)
+    return best[1] if best else None
+
+
+def target_site(target: Machine, evidence: SiteEvidence) -> str | None:
+    """The site the server can place the target on, from its own
+    observation; None when it cannot — and then nothing is checked."""
+    if evidence.mode == "ldap":
+        if not target.directory_domain_sid:
+            return None
+        return _site_of(
+            target.last_client_ip, evidence.subnets.get(target.directory_domain_sid, [])
+        )
+    if evidence.mode == "relay":
+        egress = evidence.egress.get((target.domain or "").lower(), frozenset())
+        if target.last_client_ip and target.last_client_ip in egress:
+            return target.last_client_ip
+    return None
+
+
+def relay_on_site(relay: Machine, target: Machine, evidence: SiteEvidence) -> bool:
+    """Whether the server itself places ``relay`` on the target's site."""
+    from app.features.directory.crud import VERIFIED
+
+    site = target_site(target, evidence)
+    if site is None or relay.directory_status != VERIFIED:
+        return False
+    if evidence.mode == "ldap":
+        if relay.directory_domain_sid != target.directory_domain_sid:
+            return False
+        # The address it declares is the one it comes from: no NAT, no lie.
+        if not relay.last_client_ip or relay.last_client_ip != relay.ip_address:
+            return False
+        return (
+            _site_of(
+                relay.last_client_ip,
+                evidence.subnets.get(relay.directory_domain_sid or "", []),
+            )
+            == site
+        )
+    if (relay.domain or "").lower() != (target.domain or "").lower():
+        return False
+    return relay.last_client_ip == site
+
+
+def verification(
+    relay: Machine, target: Machine, evidence: SiteEvidence | None
+) -> bool | None:
+    """True: a verified relay on the target's site. False: one the server
+    cannot vouch for, where it could. None: nothing could be checked."""
+    if evidence is None or target_site(target, evidence) is None:
+        return None
+    return relay_on_site(relay, target, evidence)
+
+
 def may_claim(
-    relay: Machine, target: Machine, *, queued_at: datetime, now: datetime
+    relay: Machine,
+    target: Machine,
+    *,
+    queued_at: datetime,
+    now: datetime,
+    evidence: SiteEvidence | None = None,
 ) -> bool:
     """Whether ``relay``, heartbeating now, takes a wake queued at ``queued_at``.
 
     The rule with the subnet preference folded in: a same-subnet poste at once,
-    any other poste of the site once the grace has run.
+    any other poste of the site once the grace has run. Where the server can
+    check the site (``evidence``), a relay it cannot vouch for waits
+    ``WOL_RELAY_UNVERIFIED_GRACE_SECONDS`` — or, with
+    ``WOL_RELAY_VERIFIED_ONLY``, never takes it.
     """
     if not shares_wire(relay, target):
         return False
+    if verification(relay, target, evidence) is False:
+        if settings.WOL_RELAY_VERIFIED_ONLY:
+            return False
+        grace = timedelta(seconds=settings.WOL_RELAY_UNVERIFIED_GRACE_SECONDS)
+        return now - queued_at >= grace
     if same_subnet(relay, target):
         return True
     grace = timedelta(seconds=settings.WOL_RELAY_SUBNET_GRACE_SECONDS)
@@ -209,10 +325,28 @@ def relay_version_trusted(version: str | None) -> bool:
     return version_key(text) >= version_key(settings.WOL_RELAY_MIN_AGENT_VERSION)
 
 
+def _directory_stale(relay: Machine) -> bool:
+    """A poste whose computer object is disabled or gone from the directory
+    relays nothing (plan §4.3) — once the server reads the directory."""
+    from app.features.directory.crud import STALE, enabled
+
+    return enabled() and relay.directory_status == STALE
+
+
 def _settled_online_clauses(now: datetime) -> list[ColumnElement[bool]]:
     """``trusted_relay`` minus the version, and "on right now", in SQL."""
+    from app.features.directory.crud import STALE, enabled
+
     settled_before = now - timedelta(minutes=settings.WOL_RELAY_MIN_AGE_MINUTES)
-    return [
+    clauses: list[ColumnElement[bool]] = []
+    if enabled():
+        clauses.append(
+            or_(
+                col(Machine.directory_status).is_(None),
+                col(Machine.directory_status) != STALE,
+            )
+        )
+    return clauses + [
         col(Machine.needs_verification).is_(False),
         col(Machine.token_revoked).is_(False),
         or_(
@@ -438,7 +572,7 @@ def trusted_relay(relay: Machine, now: datetime) -> bool:
     is to be confirmed, or one whose token is revoked does not get the wakes
     of a site — nor does an agent too old to know the command, which would
     hold the wake without ever emitting it."""
-    if relay.needs_verification or relay.token_revoked:
+    if relay.needs_verification or relay.token_revoked or _directory_stale(relay):
         return False
     min_age = timedelta(minutes=settings.WOL_RELAY_MIN_AGE_MINUTES)
     if relay.first_seen is not None and now - relay.first_seen < min_age:
@@ -504,8 +638,16 @@ async def claim_wakes(
         .where(col(Command.machine_id) != relay.id)
     )
     claimed: list[ClaimedWake] = []
-    for command, target in (await session.exec(stmt)).all():
-        if not may_claim(relay, target, queued_at=command.created_at, now=now):
+    candidates = (await session.exec(stmt)).all()
+    evidence = (
+        await site_evidence(session, now)
+        if candidates and any(shares_wire(relay, t) for _c, t in candidates)
+        else None
+    )
+    for command, target in candidates:
+        if not may_claim(
+            relay, target, queued_at=command.created_at, now=now, evidence=evidence
+        ):
             continue
         released = command.released_relay_ids or []
         if str(relay.id) in released and await _another_relay_could_take(
@@ -520,10 +662,56 @@ async def claim_wakes(
             # an empty argument.
             continue
         command.relay_machine_id = relay.id
+        command.relay_verified = verification(relay, target, evidence)
         command.status = CommandStatus.DELIVERED.value
         command.delivered_at = now
         claimed.append(ClaimedWake(command=command, target_mac=mac))
     return claimed
+
+
+async def site_evidence(session: AsyncSession, now: datetime) -> SiteEvidence | None:
+    """What the server knows of the sites right now, or None when it reads
+    no directory. Two small queries: the domains' subnets, the readers."""
+    from app.features.directory import crud as directory_crud
+    from app.features.directory.models import DirectoryDomain
+
+    if directory_crud.ldap_mode():
+        subnets: dict[
+            str, list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]]
+        ] = {}
+        for sid, rows in (
+            await session.exec(select(DirectoryDomain.sid, DirectoryDomain.subnets))
+        ).all():
+            parsed = []
+            for row in rows or []:
+                try:
+                    network = ipaddress.ip_network(str(row.get("subnet")), strict=False)
+                except ValueError:
+                    continue
+                parsed.append((network, str(row.get("site") or "")))
+            subnets[sid] = parsed
+        return SiteEvidence(mode="ldap", subnets=subnets)
+    if directory_crud.relay_mode():
+        since = now - timedelta(minutes=settings.DIRECTORY_SITE_WINDOW_MINUTES)
+        readers = (
+            await session.exec(
+                select(Machine).where(
+                    col(Machine.directory_reader).is_(True),
+                    col(Machine.last_client_ip).is_not(None),
+                    col(Machine.last_client_ip_at) > since,
+                )
+            )
+        ).all()
+        egress: dict[str, set[str]] = {}
+        for reader in readers:
+            if directory_crud.reader_ok(reader) and reader.last_client_ip:
+                egress.setdefault((reader.domain or "").lower(), set()).add(
+                    reader.last_client_ip
+                )
+        return SiteEvidence(
+            mode="relay", egress={k: frozenset(v) for k, v in egress.items()}
+        )
+    return None
 
 
 async def _another_relay_could_take(
@@ -606,7 +794,11 @@ __all__ = [
     "peer_key",
     "queue_relayed_wake",
     "relay_label",
+    "relay_on_site",
     "relay_version_trusted",
     "same_subnet",
     "shares_wire",
+    "site_evidence",
+    "target_site",
+    "verification",
 ]

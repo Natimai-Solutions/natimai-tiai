@@ -1,27 +1,27 @@
 #!/bin/sh
-# Rôle applicatif PostgreSQL de Tia'i : propriétaire de la base et de ses
-# tables, SANS superutilisateur. Le compte POSTGRES_USER, superutilisateur créé
-# par l'image, ne sert plus qu'à l'administration (sauvegardes, ce script).
+# Tia'i's PostgreSQL application role: owner of the database and its
+# tables, WITHOUT superuser. The POSTGRES_USER account, the superuser created
+# by the image, is now only used for administration (backups, this script).
 #
-# Pourquoi : un superutilisateur peut lire et écrire n'importe quel fichier du
-# conteneur et y lancer un programme (COPY … TO PROGRAM). Une injection SQL ou
-# une dépendance compromise côté backend vaudrait alors la main sur le serveur
-# de base ; avec ce rôle, elle s'arrête aux tables de Tia'i.
+# Why: a superuser can read and write any file in the
+# container and run a program there (COPY … TO PROGRAM). An SQL injection or
+# a compromised dependency on the backend side would then take over the
+# database server; with this role, it stops at Tia'i's tables.
 #
-# Deux usages, un seul script (idempotent) :
-#   - base neuve : monté dans /docker-entrypoint-initdb.d, l'image le lance à
-#     la première initialisation du volume ;
-#   - base existante : à lancer une fois, avant la montée de version —
+# Two uses, one script (idempotent):
+#   - new database: mounted in /docker-entrypoint-initdb.d, the image runs it
+#     when the volume is first initialised;
+#   - existing database: run it once, before the version upgrade —
 #       docker compose exec db sh /docker-entrypoint-initdb.d/10-app-role.sh
-#     Il crée le rôle, lui donne la base, le schéma public et toutes les tables
-#     (leurs séquences suivent).
+#     It creates the role, gives it the database, the public schema and all tables
+#     (their sequences follow).
 #
-# Lu par l'image en `source` quand il n'est pas exécutable : ni `exit`, ni
-# `set -e` qui survivrait au script.
+# Read by the image with `source` when it is not executable: no `exit`, and no
+# `set -e`, which would outlive the script.
 
 : "${POSTGRES_APP_USER:=tiai_app}"
 if [ -z "${POSTGRES_APP_PASSWORD:-}" ]; then
-  echo "app-role.sh : POSTGRES_APP_PASSWORD est vide — rôle applicatif non créé" >&2
+  echo "app-role.sh: POSTGRES_APP_PASSWORD is empty — application role not created" >&2
   return 1 2>/dev/null || exit 1
 fi
 
@@ -41,4 +41,4 @@ FROM pg_tables WHERE schemaname = 'public' \gexec
 SELECT format('ALTER VIEW public.%I OWNER TO %I', viewname, :'app_user')
 FROM pg_views WHERE schemaname = 'public' \gexec
 SQL
-echo "app-role.sh : rôle « $POSTGRES_APP_USER » prêt (non superutilisateur, propriétaire de $POSTGRES_DB)"
+echo "app-role.sh: role '$POSTGRES_APP_USER' ready (not superuser, owner of $POSTGRES_DB)"

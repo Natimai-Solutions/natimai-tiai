@@ -121,6 +121,12 @@ class Machine(SQLModel, table=True):
     # reported — an agent older than the feature, or a host with no usable
     # address.
     ip_address: str | None = None
+    # The source address the server last saw this poste's heartbeat come
+    # from, and when — its own observation, not the agent's word: what the
+    # verified wake relays compare (plan-lecture-annuaire.md §4.2). Behind a
+    # NAT it is the site's egress address, not the poste's.
+    last_client_ip: str | None = Field(default=None, max_length=45)
+    last_client_ip_at: datetime | None = utc_field(default=None, nullable=True)
     # Hardware address of the adapter holding ``ip_address``, canonicalised
     # server-side as "AA:BB:CC:DD:EE:FF". The wake target: a magic packet names
     # this MAC and is broadcast on the subnet of the address above, which is why

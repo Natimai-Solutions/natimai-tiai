@@ -163,6 +163,8 @@ const fr = {
   },
   /** A relayed wake's verdict, signed by the relay. */
   relayed: 'Relayé par {relay} — {text}',
+  /** …by a relay the server could not place on the target's site. */
+  relayedUnverified: 'Relayé par {relay} (poste non vérifié) — {text}',
   results: {
     command: {
       unanswered:
@@ -658,6 +660,7 @@ const en: Translation<typeof fr> = {
     agent: '\n[…] output cut short at {kib} KiB by the agent',
   },
   relayed: 'Relayed by {relay} — {text}',
+  relayedUnverified: 'Relayed by {relay} (unverified computer) — {text}',
   results: {
     command: {
       unanswered:

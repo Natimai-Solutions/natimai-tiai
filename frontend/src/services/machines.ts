@@ -275,7 +275,7 @@ export interface MachineDetail extends Machine {
   dir_location?: string | null;
   directory_reader?: boolean;
   directory_reader_since?: string | null;
-  directory_mode?: 'off' | 'relay';
+  directory_mode?: 'off' | 'relay' | 'ldap';
   /** The window `usage_hours` covers on the fiche: the console's setting. */
   usage_days: number;
   /**

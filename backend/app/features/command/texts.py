@@ -292,9 +292,13 @@ def wake_unknown_machine() -> Verdict:
 # --- The agent's verdicts, as stored ------------------------------------------
 
 
-def relayed(who: str, text: str) -> str:
+def relayed(who: str, text: str, *, unverified: bool = False) -> str:
     """A relayed wake's verdict, signed by the relay. The console words it
-    from the agent's code and the ``relay`` parameter the server adds."""
+    from the agent's code and the ``relay`` parameter the server adds — and
+    ``relay_unverified`` when the server could not place the relay on the
+    target's site (plan-lecture-annuaire.md §4.2)."""
+    if unverified:
+        return f"Relayé par {who} (poste non vérifié) — {text}"
     return f"Relayé par {who} — {text}"
 
 

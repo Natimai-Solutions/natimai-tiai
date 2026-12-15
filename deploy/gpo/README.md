@@ -1,5 +1,7 @@
 # Déploiement de l'agent par GPO
 
+*English version: [README.en.md](README.en.md)*
+
 Le vecteur documenté ici est un **script de démarrage ordinateur**, exécuté par
 `LocalSystem` avant ouverture de session — ce qu'il faut pour enregistrer le
 service et pour DPAPI en scope machine — qui gère aussi la mise à jour du

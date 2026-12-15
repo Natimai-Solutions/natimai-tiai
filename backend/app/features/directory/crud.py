@@ -1,10 +1,11 @@
-"""Reading the directory through designated postes (plan-lecture-annuaire.md,
-mode ``relay``): who may read, what each reader is asked, what it answers,
-and how a reading is matched to the postes and files them into rooms.
+"""Reading the directory (plan-lecture-annuaire.md): through designated
+postes (mode ``relay``) or by the server itself (mode ``ldap``,
+``directory/ldap.py``) — who may read, what each reader is asked, what it
+answers, and how a reading is matched to the postes and files them into rooms.
 
 The agents' own word — the ``directory`` block of their inventory — stays
-stored and shown; with ``DIRECTORY_VERIFY=relay`` it is checked against what
-a reader read (``directory_status``), and the rooms follow the reading.
+stored and shown; with ``DIRECTORY_VERIFY`` set it is checked against what
+was read (``directory_status``), and the rooms follow the reading.
 
 What bounds a reader (it is trusted for its own domain, and for nothing
 else): its designation is tied to the domain it declared when designated and
@@ -61,8 +62,22 @@ MAX_LISTED = 200
 READ_TTL = timedelta(minutes=30)
 
 
+# The source of the records the server read itself (mode ``ldap``).
+LDAP_SOURCE = "ldap"
+
+
 def enabled() -> bool:
+    """The server reads the directory, one way or the other: the agents'
+    word files nothing any more."""
+    return env.DIRECTORY_VERIFY in ("relay", "ldap")
+
+
+def relay_mode() -> bool:
     return env.DIRECTORY_VERIFY == "relay"
+
+
+def ldap_mode() -> bool:
+    return env.DIRECTORY_VERIFY == "ldap"
 
 
 def source_of(reader_id: uuid.UUID) -> str:
@@ -138,19 +153,26 @@ async def drop_ineligible_readers(session: AsyncSession) -> list[Machine]:
             details={"hostname": machine.hostname},
         )
         dropped.append(machine)
-    orphans = delete(DirectoryRecord)
-    if kept:
-        orphans = orphans.where(col(DirectoryRecord.source).not_in(kept))
-    await session.exec(orphans)
+    # The server's own reading (mode ``ldap``) is nobody's designation.
+    kept.append(LDAP_SOURCE)
+    await session.exec(
+        delete(DirectoryRecord).where(col(DirectoryRecord.source).not_in(kept))
+    )
     return dropped
 
 
 async def names_for(session: AsyncSession, reader: Machine) -> list[str]:
     """The computer names a reader is asked to read: the postes enrolled
     that declare its domain, itself included."""
+    return await names_in_domain(session, reader.domain or "")
+
+
+async def names_in_domain(session: AsyncSession, netbios_name: str) -> list[str]:
+    """The computer names of the postes enrolled that declare this domain:
+    what a reading is kept to."""
     rows = await session.exec(
         select(col(Machine.hostname)).where(
-            func.lower(col(Machine.domain)) == (reader.domain or "").lower(),
+            func.lower(col(Machine.domain)) == netbios_name.lower(),
             col(Machine.hostname).is_not(None),
         )
     )
@@ -159,9 +181,9 @@ async def names_for(session: AsyncSession, reader: Machine) -> list[str]:
     )
     if len(names) > MAX_NAMES:
         logger.warning(
-            "directory: %d names in the domain of reader %s, %d asked",
+            "directory: %d names in the domain %s, %d kept",
             len(names),
-            reader.id,
+            netbios_name,
             MAX_NAMES,
         )
     return names[:MAX_NAMES]
@@ -170,7 +192,7 @@ async def names_for(session: AsyncSession, reader: Machine) -> list[str]:
 async def queue_reads(session: AsyncSession, now: datetime) -> int:
     """Ask each reader for a reading every ``DIRECTORY_SYNC_MINUTES``, one at
     a time. Does not commit. Returns how many were queued."""
-    if not enabled():
+    if not relay_mode():
         return 0
     await drop_ineligible_readers(session)
     readers = (
@@ -329,7 +351,7 @@ async def ingest(
 ) -> ReconcileResult:
     """Take a reader's answer: store what it read of its own domain, then
     match it to the postes. Does not commit. Raises ``ReadingRefused``."""
-    if not enabled():
+    if not relay_mode():
         raise ReadingRefused("directory.off")
     if not reader_ok(reader):
         raise ReadingRefused("directory.not_reader")
@@ -349,7 +371,33 @@ async def ingest(
     if reader.directory_reader_sid not in (None, reading.domain_sid):
         raise ReadingRefused("directory.other_sid")
 
-    # The domain row first, locked, whoever writes it (``lock_domain``).
+    domain = await _domain_row(session, reading, now)
+    command.status = CommandStatus.RUNNING
+    command.started_at = now
+    session.add(command)
+    reader.directory_reader_sid = reading.domain_sid
+    session.add(reader)
+    domain.last_reader_id = reader.id
+    return await _store(session, domain, reading, source_of(reader.id), now, reader)
+
+
+async def ingest_ldap(
+    session: AsyncSession, reading: Reading, now: datetime
+) -> ReconcileResult:
+    """Take the server's own reading of its domain (mode ``ldap``). Does
+    not commit. Raises ``ReadingRefused``."""
+    if not ldap_mode():
+        raise ReadingRefused("directory.off")
+    domain = await _domain_row(session, reading, now)
+    domain.last_reader_id = None
+    return await _store(session, domain, reading, LDAP_SOURCE, now, None)
+
+
+async def _domain_row(
+    session: AsyncSession, reading: Reading, now: datetime
+) -> DirectoryDomain:
+    """The domain's row, created if new and locked, whoever writes it
+    (``lock_domain``)."""
     await session.exec(
         pg_insert(DirectoryDomain)
         .values(
@@ -371,19 +419,26 @@ async def ingest(
     if not _same(domain.netbios_name, reading.netbios_name):
         # A known SID reported under another name: not this reader's.
         raise ReadingRefused("directory.other_domain")
-    command.status = CommandStatus.RUNNING
-    command.started_at = now
-    session.add(command)
-    reader.directory_reader_sid = reading.domain_sid
-    session.add(reader)
+    return domain
+
+
+async def _store(
+    session: AsyncSession,
+    domain: DirectoryDomain,
+    reading: Reading,
+    source: str,
+    now: datetime,
+    reader: Machine | None,
+) -> ReconcileResult:
+    """Replace what ``source`` read of the domain, then match it to the
+    postes. The domain's row is locked."""
     domain.name = reading.domain_name
     domain.subnets = reading.subnets or None
     domain.last_read_at = now
-    domain.last_reader_id = reader.id
 
-    # Only the names it was asked for: a reader does not volunteer objects.
-    asked = {f"{n}$" for n in await names_for(session, reader)}
-    source = source_of(reader.id)
+    # Only the names of the postes enrolled: a reader does not volunteer
+    # objects, and the server keeps none it has no poste for.
+    asked = {f"{n}$" for n in await names_in_domain(session, reading.netbios_name)}
     await session.exec(
         delete(DirectoryRecord).where(col(DirectoryRecord.source) == source)
     )
@@ -483,12 +538,15 @@ async def _current_records(
     designated now. When several read recently (within two intervals), only
     those are compared: a reader off for the weekend must not freeze the
     domain on what it read on Friday."""
-    readers = (
-        await session.exec(
-            select(Machine).where(col(Machine.directory_reader).is_(True))
-        )
-    ).all()
-    sources = {source_of(r.id) for r in readers if reader_ok(r)}
+    if ldap_mode():
+        sources = {LDAP_SOURCE}
+    else:
+        readers = (
+            await session.exec(
+                select(Machine).where(col(Machine.directory_reader).is_(True))
+            )
+        ).all()
+        sources = {source_of(r.id) for r in readers if reader_ok(r)}
     if not sources:
         return {}
     fresh_after = now - timedelta(hours=env.DIRECTORY_STALE_HOURS)
@@ -709,7 +767,11 @@ async def reconcile(
                 resource_id=domain.sid,
                 details={
                     "domain": domain.name,
-                    "reader": last_reader.hostname if last_reader else None,
+                    "reader": (
+                        last_reader.hostname
+                        if last_reader
+                        else (LDAP_SOURCE if ldap_mode() else None)
+                    ),
                     "count": len(moved),
                     "hostnames": moved[:MAX_LISTED],
                 },

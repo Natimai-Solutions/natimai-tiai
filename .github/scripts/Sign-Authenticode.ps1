@@ -1,31 +1,31 @@
 <#
 .SYNOPSIS
-    Signe des fichiers Windows (Authenticode) dans la chaîne de release.
+    Signs Windows files (Authenticode) in the release pipeline.
 
 .DESCRIPTION
-    Appelé par .github/workflows/release.yml sur le runner Windows, deux fois :
-    sur les .exe avant que le MSI ne les embarque (le service installé est alors
-    signé lui aussi), puis sur les .msi eux-mêmes.
+    Called by .github/workflows/release.yml on the Windows runner, twice:
+    on the .exe files before the MSI embeds them (the installed service is then
+    signed too), then on the .msi files themselves.
 
-    Le certificat arrive par les secrets du dépôt :
-      SIGNING_CERT_PFX_BASE64  certificat de signature de code + clé privée,
-                               export PFX encodé en base64 ;
-      SIGNING_CERT_PASSWORD    mot de passe du PFX (vide s'il n'en a pas).
-    et l'horodateur, facultatif, par une variable du dépôt :
-      SIGNING_TIMESTAMP_URL    serveur RFC 3161 (défaut : DigiCert).
+    The certificate comes from the repository secrets:
+      SIGNING_CERT_PFX_BASE64  code signing certificate + private key,
+                               PFX export encoded in base64;
+      SIGNING_CERT_PASSWORD    password of the PFX (empty if it has none).
+    and the timestamp server, optional, from a repository variable:
+      SIGNING_TIMESTAMP_URL    RFC 3161 server (default: DigiCert).
 
-    L'horodatage n'est pas un raffinement : sans lui, une signature cesse d'être
-    valide le jour où le certificat expire, et chaque binaire déjà déployé avec
-    lui. Avec lui, elle reste valide pour toujours — elle prouve que le fichier
-    a été signé pendant la validité du certificat.
+    Timestamping is not a refinement: without it, a signature stops being
+    valid on the day the certificate expires, and so does every binary already
+    deployed with it. With it, it stays valid forever - it proves that the file
+    was signed while the certificate was valid.
 
-    Sans certificat configuré, le script ne fait rien (code 0) et le dit : les
-    binaires partent non signés, comme avant, et `-ExpectedHash` du script GPO
-    reste le contrôle d'intégrité. Pour en faire une erreur, la variable du
-    dépôt REQUIRE_SIGNING=true fait échouer une release taguée non signée.
+    With no certificate configured, the script does nothing (code 0) and says so: the
+    binaries go out unsigned, as before, and the GPO script's `-ExpectedHash`
+    remains the integrity check. To make it an error, the repository
+    variable REQUIRE_SIGNING=true makes an unsigned tagged release fail.
 
 .PARAMETER Path
-    Fichiers à signer.
+    Files to sign.
 
 .EXAMPLE
     ./.github/scripts/Sign-Authenticode.ps1 -Path dist/tiai-agent-windows-amd64.exe
@@ -40,22 +40,22 @@ $ErrorActionPreference = 'Stop'
 
 if (-not $env:SIGNING_CERT_PFX_BASE64) {
     if ($env:REQUIRE_SIGNING -eq 'true' -and $env:GITHUB_REF_TYPE -eq 'tag') {
-        Write-Output '::error title=Signature obligatoire::REQUIRE_SIGNING=true mais le secret SIGNING_CERT_PFX_BASE64 est absent.'
+        Write-Output '::error title=Signing required::REQUIRE_SIGNING=true but the SIGNING_CERT_PFX_BASE64 secret is missing.'
         exit 1
     }
-    Write-Output '::warning title=Binaires non signés::Secret SIGNING_CERT_PFX_BASE64 absent : fichiers publiés sans signature Authenticode.'
+    Write-Output '::warning title=Unsigned binaries::SIGNING_CERT_PFX_BASE64 secret missing: files published without an Authenticode signature.'
     exit 0
 }
 
-# signtool est livré avec le SDK Windows de l'image du runner ; on prend la
-# version la plus récente installée plutôt qu'un chemin figé qui casserait à la
-# prochaine mise à jour de l'image.
+# signtool ships with the Windows SDK of the runner image; take the
+# most recent installed version rather than a fixed path that would break at the
+# next update of the image.
 $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
     Where-Object { $_.Directory.Parent.Name -match '^\d+(\.\d+)+$' } |
     Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
     Select-Object -First 1
 if (-not $signtool) {
-    throw 'signtool.exe introuvable : SDK Windows absent de cette image de runner.'
+    throw 'signtool.exe not found: Windows SDK missing from this runner image.'
 }
 Write-Output "signtool : $($signtool.FullName)"
 
@@ -64,51 +64,51 @@ $pfx = Join-Path $env:RUNNER_TEMP 'tiai-signing.pfx'
 
 try {
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64))
-    # Charger le PFX ici, avant signtool, donne une erreur lisible sur un
-    # mot de passe faux ou un export sans clé privée — et l'empreinte attendue
-    # pour la vérification finale.
+    # Loading the PFX here, before signtool, gives a readable error on a
+    # wrong password or an export without a private key - and the expected
+    # thumbprint for the final check.
     $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
         $pfx, $env:SIGNING_CERT_PASSWORD)
     if (-not $cert.HasPrivateKey) {
-        throw 'Le PFX ne contient pas de clé privée : réexporter le certificat avec sa clé.'
+        throw 'The PFX does not contain a private key: export the certificate again with its key.'
     }
-    Write-Output "Certificat : $($cert.Subject) (empreinte $($cert.Thumbprint), expire le $($cert.NotAfter.ToString('yyyy-MM-dd')))"
+    Write-Output "Certificate: $($cert.Subject) (thumbprint $($cert.Thumbprint), expires $($cert.NotAfter.ToString('yyyy-MM-dd')))"
 
     $passwordArgs = if ($env:SIGNING_CERT_PASSWORD) { @('/p', $env:SIGNING_CERT_PASSWORD) } else { @() }
 
     foreach ($file in $Path) {
-        if (-not (Test-Path $file)) { throw "Fichier à signer introuvable : $file" }
+        if (-not (Test-Path $file)) { throw "File to sign not found: $file" }
 
-        # Les horodateurs publics ont des ratés passagers : trois essais
-        # espacés avant de déclarer la release en échec.
+        # Public timestamp servers have transient failures: three spaced-out
+        # attempts before declaring the release failed.
         $signed = $false
         for ($attempt = 1; $attempt -le 3 -and -not $signed; $attempt++) {
             & $signtool.FullName sign /f $pfx @passwordArgs /fd SHA256 `
                 /tr $timestampUrl /td SHA256 `
-                /d "Tia'i - agent de gestion de parc" `
+                /d "Tia'i - fleet management agent" `
                 /du 'https://github.com/Natimai-Solutions/natimai-tiai' `
                 $file
             if ($LASTEXITCODE -eq 0) {
                 $signed = $true
             } elseif ($attempt -lt 3) {
-                Write-Output "Échec de signature de $file (essai $attempt/3), nouvel essai dans 15 s…"
+                Write-Output "Signing of $file failed (attempt $attempt/3), retrying in 15 s..."
                 Start-Sleep -Seconds 15
             }
         }
-        if (-not $signed) { throw "Signature impossible : $file" }
+        if (-not $signed) { throw "Could not sign: $file" }
 
-        # Pas de `signtool verify /pa` : avec un certificat de l'AC interne, la
-        # racine n'est pas approuvée sur le runner et la vérification de chaîne
-        # échouerait à tort. On vérifie ce qui dépend de nous : le fichier porte
-        # bien une signature de CE certificat, et un horodatage.
+        # No `signtool verify /pa`: with a certificate from the internal CA, the
+        # root is not trusted on the runner and the chain check
+        # would fail wrongly. We check what depends on us: the file does carry
+        # a signature from THIS certificate, and a timestamp.
         $sig = Get-AuthenticodeSignature -FilePath $file
         if (-not $sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
-            throw "Signature absente ou d'un autre certificat sur $file (statut : $($sig.Status))."
+            throw "Signature missing or from another certificate on $file (status: $($sig.Status))."
         }
         if (-not $sig.TimeStamperCertificate) {
-            throw "Signature sans horodatage sur $file."
+            throw "Signature without a timestamp on $file."
         }
-        Write-Output "Signé : $file (statut local : $($sig.Status))"
+        Write-Output "Signed: $file (local status: $($sig.Status))"
     }
 }
 finally {

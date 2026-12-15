@@ -1,43 +1,43 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Signe le manifeste d'un paquet de deploiement Tiai (methode B).
+    Signs the manifest of a Tiai deployment package (method B).
 
 .DESCRIPTION
-    La console fabrique le manifeste d'un paquet de fichiers : le nom et
-    l'empreinte SHA-256 de chaque fichier, la ligne de commande d'installation
-    et de desinstallation. Ce script le signe sur VOTRE poste, avec un
-    certificat de signature de code dont la cle privee ne quitte jamais ce
-    poste (magasin de certificats, carte a puce...). Le serveur Tiai ne voit
-    que la signature : meme compromis, il ne peut pas en fabriquer.
+    The console builds the manifest of a package of files: the name and
+    SHA-256 hash of each file, the installation and uninstallation command
+    lines. This script signs it on YOUR computer, with a code signing
+    certificate whose private key never leaves this
+    computer (certificate store, smart card...). The Tiai server only sees
+    the signature: even compromised, it cannot forge one.
 
-    Les postes executent un paquet signe seulement si l'empreinte SHA-256 du
-    certificat figure dans la valeur DeploySigners (HKLM\SOFTWARE\Tiai), posee
-    par GPO. Le script affiche cette empreinte.
+    Computers run a signed package only if the SHA-256 thumbprint of the
+    certificate is in the DeploySigners value (HKLM\SOFTWARE\Tiai), set
+    by GPO. The script displays this thumbprint.
 
-    Avant de signer, le script affiche ce que le manifeste fait executer :
-    relisez-le. Signer, c'est autoriser les postes a l'executer en SYSTEM.
+    Before signing, the script displays what the manifest makes computers run:
+    read it again. Signing means allowing the computers to run it as SYSTEM.
 
 .PARAMETER Manifest
-    Le fichier .tiai-manifest.json telecharge depuis la page du paquet
-    (bouton "Telecharger le manifeste").
+    The .tiai-manifest.json file downloaded from the package page
+    ("Download the manifest" button).
 
 .PARAMETER CertificateThumbprint
-    Empreinte (celle affichee par certmgr, SHA-1) du certificat a utiliser,
-    s'il y en a plusieurs dans le magasin. Cherche dans CurrentUser\My puis
-    LocalMachine\My, parmi les certificats de signature de code dont la cle
-    privee est disponible.
+    Thumbprint (the one certmgr displays, SHA-1) of the certificate to use,
+    if there are several in the store. Looked up in CurrentUser\My then
+    LocalMachine\My, among the code signing certificates whose private
+    key is available.
 
 .PARAMETER Output
-    Fichier de signature produit. Par defaut : <manifeste>.sig.json, a deposer
-    sur la page du paquet ("Deposer la signature").
+    Signature file produced. By default: <manifest>.sig.json, to upload
+    on the package page ("Upload the signature").
 
 .PARAMETER Force
-    Signe sans demander de confirmation (automatisation).
+    Signs without asking for confirmation (automation).
 
 .PARAMETER ShowThumbprint
-    N'ecrit rien : affiche seulement l'empreinte SHA-256 du certificat, a
-    recopier dans la GPO (DeploySigners).
+    Writes nothing: only displays the SHA-256 thumbprint of the certificate, to
+    copy into the GPO (DeploySigners).
 
 .EXAMPLE
     .\Sign-TiaiPackage.ps1 -Manifest .\Client-PRONOTE-2026.2.8.tiai-manifest.json
@@ -76,11 +76,11 @@ function Get-SigningCertificate {
         $all = @($all | Where-Object { $_.Thumbprint -eq $wanted })
     }
     if ($all.Count -eq 0) {
-        throw "Aucun certificat de signature de code utilisable (cle privee presente, non expire)$(if ($Thumbprint) { " avec l'empreinte $Thumbprint" })."
+        throw "No usable code signing certificate (private key present, not expired)$(if ($Thumbprint) { " with thumbprint $Thumbprint" })."
     }
     if ($all.Count -gt 1) {
-        $list = ($all | ForEach-Object { "  $($_.Thumbprint)  $($_.Subject)  (expire le $($_.NotAfter.ToString('yyyy-MM-dd')))" }) -join "`n"
-        throw "Plusieurs certificats possibles : precisez -CertificateThumbprint.`n$list"
+        $list = ($all | ForEach-Object { "  $($_.Thumbprint)  $($_.Subject)  (expires $($_.NotAfter.ToString('yyyy-MM-dd')))" }) -join "`n"
+        throw "Several possible certificates: specify -CertificateThumbprint.`n$list"
     }
     return $all[0]
 }
@@ -100,10 +100,10 @@ $cert = Get-SigningCertificate -Thumbprint $CertificateThumbprint
 $sha256 = Get-Sha256Thumbprint -Certificate $cert
 
 if ($PSCmdlet.ParameterSetName -eq 'Show') {
-    Write-Host "Certificat : $($cert.Subject)"
-    Write-Host "Expire le  : $($cert.NotAfter.ToString('yyyy-MM-dd'))"
+    Write-Host "Certificate: $($cert.Subject)"
+    Write-Host "Expires    : $($cert.NotAfter.ToString('yyyy-MM-dd'))"
     Write-Host ''
-    Write-Host 'Empreinte SHA-256 a mettre dans DeploySigners (GPO) :'
+    Write-Host 'SHA-256 thumbprint to put in DeploySigners (GPO):'
     Write-Host $sha256
     return
 }
@@ -114,12 +114,12 @@ $path = (Resolve-Path -LiteralPath $Manifest).Path
 $bytes = [System.IO.File]::ReadAllBytes($path)
 $doc = [System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
 if ($doc.format -ne 'tiai-package-1') {
-    throw "Ce fichier n'est pas un manifeste de paquet Tiai (format '$($doc.format)')."
+    throw "This file is not a Tiai package manifest (format '$($doc.format)')."
 }
 
 # What is shown below is what is signed: a control character (ESC, CR, a
 # C1 code) in a name or an argument could move the cursor and erase a line,
-# and show a command other than the one the postes will run (audit S25).
+# and show a command other than the one the computers will run (audit S25).
 # Refused outright, before anything is displayed.
 #
 # With them what Unicode offers for the same trick (audit T38): characters
@@ -142,22 +142,22 @@ function Assert-NoControl {
     param([string]$Label, $Value)
     foreach ($v in @($Value)) {
         if ($null -ne $v -and "$v" -match $ForbiddenCharacters) {
-            throw "Caractere de controle ou invisible dans $Label : manifeste refuse, rien n'a ete signe."
+            throw "Control or invisible character in ${Label}: manifest refused, nothing was signed."
         }
     }
 }
-Assert-NoControl 'le nom' $doc.name
-Assert-NoControl 'la version' $doc.version
-foreach ($f in $doc.files) { Assert-NoControl 'un nom de fichier' $f.name }
+Assert-NoControl 'the name' $doc.name
+Assert-NoControl 'the version' $doc.version
+foreach ($f in $doc.files) { Assert-NoControl 'a file name' $f.name }
 foreach ($s in @($doc.install, $doc.uninstall)) {
     if ($s) {
-        Assert-NoControl 'le fichier a lancer' $s.run
-        Assert-NoControl 'les arguments' $s.args
+        Assert-NoControl 'the file to run' $s.run
+        Assert-NoControl 'the arguments' $s.args
     }
 }
 
 # An installation that has msiexec remove a product takes off what it was sent
-# to install: every poste refuses it (agent deploy.MsiExecRemoves), and so
+# to install: every computer refuses it (agent deploy.MsiExecRemoves), and so
 # does the server (manifest.msiexec_removal). The same rule on the three
 # sides, the pattern kept equal to the server's by a backend test:
 #   - each argument is split on whitespace: msiexec parses its command line
@@ -182,7 +182,7 @@ if ($doc.install -and $doc.install.run -ceq 'msiexec') {
                 $p = $p.Substring(1, $p.Length - 2)
             }
             if ($p -cmatch $MsiExecRemoval) {
-                throw "L'installation lance une desinstallation (msiexec /x, /uninstall ou REMOVE=, argument ""$a"") : manifeste refuse, rien n'a ete signe. Placez cette commande dans la desinstallation du paquet."
+                throw "The installation starts an uninstallation (msiexec /x, /uninstall or REMOVE=, argument ""$a""): manifest refused, nothing was signed. Put this command in the package's uninstallation."
             }
         }
     }
@@ -190,28 +190,28 @@ if ($doc.install -and $doc.install.run -ceq 'msiexec') {
 
 function Format-Step {
     param($Step)
-    if (-not $Step) { return '(aucune)' }
+    if (-not $Step) { return '(none)' }
     $parts = @($Step.args | ForEach-Object { if ($_ -match '\s|^$') { '"' + $_ + '"' } else { $_ } })
     return "$($Step.run) $($parts -join ' ')".Trim()
 }
 
 Write-Host ''
-Write-Host "Paquet          : $($doc.name) $($doc.version)"
-Write-Host "Identifiant     : $($doc.package_id)"
-Write-Host 'Fichiers        :'
+Write-Host "Package         : $($doc.name) $($doc.version)"
+Write-Host "Identifier      : $($doc.package_id)"
+Write-Host 'Files           :'
 foreach ($f in $doc.files) {
-    Write-Host ("  {0}  ({1:N0} octets)  SHA-256 {2}" -f $f.name, $f.size, $f.sha256)
+    Write-Host ("  {0}  ({1:N0} bytes)  SHA-256 {2}" -f $f.name, $f.size, $f.sha256)
 }
 Write-Host "Installation    : $(Format-Step $doc.install)"
-Write-Host "Desinstallation : $(Format-Step $doc.uninstall)"
-Write-Host "Codes de succes : $($doc.success_codes -join ', ')"
-Write-Host "Certificat      : $($cert.Subject)"
+Write-Host "Uninstallation  : $(Format-Step $doc.uninstall)"
+Write-Host "Success codes   : $($doc.success_codes -join ', ')"
+Write-Host "Certificate     : $($cert.Subject)"
 Write-Host ''
 
 if (-not $Force) {
-    $answer = Read-Host 'Signer ce paquet ? Les postes qui approuvent ce certificat executeront ces commandes en SYSTEM. (o/N)'
+    $answer = Read-Host 'Sign this package? Computers that approve this certificate will run these commands as SYSTEM. (y/N)'
     if ($answer -notmatch '^(o|oui|y|yes)$') {
-        Write-Host 'Abandon : rien n''a ete signe.'
+        Write-Host 'Aborted: nothing was signed.'
         exit 1
     }
 }
@@ -225,7 +225,7 @@ if ($rsa) {
 else {
     $ecdsa = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($cert)
     if (-not $ecdsa) {
-        throw 'Cle du certificat ni RSA ni ECDSA : non prise en charge.'
+        throw 'Certificate key is neither RSA nor ECDSA: not supported.'
     }
     # .NET returns r||s (IEEE P1363); the server and the agent accept it.
     $signature = $ecdsa.SignData($bytes, $hash)
@@ -245,8 +245,8 @@ $document = [ordered]@{
 } | ConvertTo-Json
 [System.IO.File]::WriteAllText($Output, $document, (New-Object System.Text.UTF8Encoding $false))
 
-Write-Host "Signature ecrite : $Output"
-Write-Host 'A deposer sur la page du paquet, bouton "Deposer la signature".'
+Write-Host "Signature written: $Output"
+Write-Host 'Upload it on the package page, "Upload the signature" button.'
 Write-Host ''
-Write-Host 'Empreinte SHA-256 du certificat (valeur DeploySigners de la GPO) :'
+Write-Host 'SHA-256 thumbprint of the certificate (DeploySigners value of the GPO):'
 Write-Host $sha256

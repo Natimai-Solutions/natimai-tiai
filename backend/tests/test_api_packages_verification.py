@@ -1067,7 +1067,7 @@ async def test_an_installation_by_msiexec_may_not_remove(client, db_session, sto
         assert created.status_code == 422, (args, created.text)
         error = created.json()["error"]
         assert error["code"] == "package.invalid"
-        assert error["message"] == manifest.INSTALL_REMOVES
+        assert error["details"]["reason"] == manifest.INSTALL_REMOVES
         assert error["details"]["field"] == "install_args"
         assert error["details"]["argument"] in args
 

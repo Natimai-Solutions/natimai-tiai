@@ -1,67 +1,67 @@
-# Caddy — reverse-proxy + terminaison TLS pour Tiai.
+# Caddy — reverse proxy + TLS termination for Tiai.
 #
-# Le certificat serveur est émis par l'AC interne (AD CS) pour le nom du
-# serveur. Les postes du domaine font déjà confiance à cette AC racine.
-# Place le certificat et sa clé dans deploy/certs/ (montés en lecture seule).
+# The server certificate is issued by the internal CA (AD CS) for the server's
+# name. The domain's computers already trust this root CA.
+# Put the certificate and its key in deploy/certs/ (mounted read-only).
 #
-# Sans certificat fourni (dev / tests), remplace la ligne `tls` par :
+# With no certificate provided (dev / tests), replace the `tls` line with:
 #     tls internal
-# → Caddy génère un certificat local auto-signé, aucune dépendance à un certif.
-# (Pour des tests en HTTP pur, on peut aussi viser directement le backend:8000
-#  sans passer par Caddy — cf. §2.12 : le TLS n'est pas une dépendance dure.)
+# → Caddy generates a local self-signed certificate, no dependency on a cert.
+# (For plain HTTP tests, you can also target backend:8000 directly
+#  without going through Caddy — see §2.12: TLS is not a hard dependency.)
 
-# Un nom canonique, et des alias facultatifs (TIAI_SERVER_ALIASES, séparés par
-# des espaces : « tiai 10.0.0.5 »). Un alias n'est servi qu'en redirection vers
-# le nom canonique : la console garde la session dans le stockage du
-# navigateur, qui est propre à chaque origine — deux noms feraient deux
-# sessions. En HTTPS, le certificat doit porter l'alias dans ses SAN.
+# One canonical name, and optional aliases (TIAI_SERVER_ALIASES, separated by
+# spaces: "tiai 10.0.0.5"). An alias is only served as a redirect to
+# the canonical name: the console keeps the session in the browser's
+# storage, which is specific to each origin — two names would make two
+# sessions. Over HTTPS, the certificate must carry the alias in its SANs.
 {$TIAI_SERVER_NAME:tiai.natimai.local} {$TIAI_SERVER_ALIASES} {
 	tls /etc/caddy/certs/tiai.crt /etc/caddy/certs/tiai.key
 
-	# En-têtes de sécurité — posés ici (seul point d'exposition) plutôt que
-	# dans nginx : `header` écrase toute valeur amont, source de vérité unique.
+	# Security headers — set here (the only exposure point) rather than
+	# in nginx: `header` overwrites any upstream value, single source of truth.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		# CSP pour la SPA Quasar : scripts/styles servis par le build (self) ;
-		# 'unsafe-inline' requis pour les styles inline posés par Quasar/Vue.
+		# CSP for the Quasar SPA: scripts/styles served by the build (self);
+		# 'unsafe-inline' required for the inline styles set by Quasar/Vue.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 
-	# Un alias (ou un hôte autre que le nom canonique) est renvoyé vers le nom
-	# canonique, même chemin.
+	# An alias (or a host other than the canonical name) is redirected to the
+	# canonical name, same path.
 	@alias not host {$TIAI_SERVER_NAME:tiai.natimai.local}
 	redir @alias https://{$TIAI_SERVER_NAME:tiai.natimai.local}{uri} permanent
 
-	# `network_proxy none` sur chaque upstream : un hôte Docker configuré pour
-	# un proxy (~/.docker/config.json, « proxies ») injecte HTTP_PROXY et
-	# HTTPS_PROXY dans tous les conteneurs, et Caddy les honorerait pour
-	# joindre backend et frontend — le proxy de l'établissement recevrait alors
-	# « GET http://backend:8000/… » et répondrait par son portail, en boucle
-	# de redirections. Ces deux upstreams sont sur le réseau Compose : jamais
-	# de proxy, quoi que dise l'environnement.
+	# `network_proxy none` on each upstream: a Docker host configured for
+	# a proxy (~/.docker/config.json, "proxies") injects HTTP_PROXY and
+	# HTTPS_PROXY into all containers, and Caddy would honour them to
+	# reach backend and frontend — the school's proxy would then receive
+	# "GET http://backend:8000/…" and answer with its portal, in a redirect
+	# loop. These two upstreams are on the Compose network: never
+	# a proxy, whatever the environment says.
 	# API backend
 	handle /api/* {
-		# Plafond de taille d'une requête, refusée en 413 avant d'atteindre le
-		# backend. Le plus gros envoi légitime est le heartbeat qui porte
-		# l'inventaire complet d'un poste (quelques centaines de Kio) ; 8 Mo
-		# laissent une marge d'un ordre de grandeur sans laisser un agent
-		# défaillant ou hostile pousser des centaines de Mo dans l'API.
-		# Seule exception : le dépôt des fichiers d'un paquet de déploiement
-		# (un installateur Pronote, LibreOffice…), plafonné comme le backend
-		# (PACKAGE_MAX_BYTES, 2 Gio). La route exige package:write.
+		# Request size cap, refused with 413 before reaching the
+		# backend. The largest legitimate upload is the heartbeat carrying
+		# a computer's full inventory (a few hundred KiB); 8 MB
+		# leaves an order of magnitude of margin without letting a faulty
+		# or hostile agent push hundreds of MB into the API.
+		# Only exception: uploading the files of a deployment package
+		# (a Pronote or LibreOffice installer…), capped like the backend
+		# (PACKAGE_MAX_BYTES, 2 GiB). The route requires package:write.
 		@package_upload {
 			method POST
 			path_regexp ^/api/v1/packages/[0-9a-fA-F-]+/files$
 		}
-		# A little above the backend's PACKAGE_MAX_BYTES (2 Gio per file; the
+		# A little above the backend's PACKAGE_MAX_BYTES (2 GiB per file; the
 		# console sends one file per request): Caddy bounds the whole
 		# multipart body, headers of the parts included, so at exactly 2GiB a
 		# file the console accepted would get Caddy's bare 413 instead of the
-		# API's own, which names the limit. « 2GB » would be 2·10^9 bytes, less.
+		# API's own, which names the limit. "2GB" would be 2·10^9 bytes, less.
 		request_body @package_upload {
 			max_size 2050MiB
 		}
@@ -89,7 +89,7 @@
 		}
 	}
 
-	# Console (build Quasar servi par nginx)
+	# Console (Quasar build served by nginx)
 	handle {
 		reverse_proxy frontend:80 {
 			transport http {
@@ -101,10 +101,10 @@
 	encode gzip
 }
 
-# Tout ce qui arrive en HTTP sous un autre nom — « tiai » tapé dans la barre
-# d'adresse, l'adresse IP — est renvoyé vers la console, sans certificat à
-# présenter puisque la réponse part en clair. Le nom canonique lui-même est
-# déjà redirigé par Caddy (HTTPS automatique).
+# Anything arriving over HTTP under another name — "tiai" typed in the address
+# bar, the IP address — is redirected to the console, with no certificate to
+# present since the response is sent in cleartext. The canonical name itself is
+# already redirected by Caddy (automatic HTTPS).
 http:// {
 	redir https://{$TIAI_SERVER_NAME:tiai.natimai.local}{uri} permanent
 }

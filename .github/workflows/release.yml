@@ -1,55 +1,55 @@
-# Publie les binaires Windows de l'agent (.exe et installateur .msi) sur la
-# page Releases du dépôt, et les images Docker du serveur (backend, console)
-# sur ghcr.io.
+# Publishes the agent's Windows binaries (.exe and .msi installer) on the
+# repository's Releases page, and the server's Docker images (backend, console)
+# on ghcr.io.
 #
-# Déclenchement :
-#   - tag `v*` poussé sur le dépôt  → crée la release et y attache .exe + .msi ;
-#   - release publiée depuis l'interface web (quel que soit le nom du tag)
-#     → compile et attache les binaires à cette release ;
-#   - lancement manuel (Actions → Release → Run workflow) → produit les mêmes
-#     binaires en artefacts de build, sans créer de release.
+# Triggers:
+#   - `v*` tag pushed to the repository → creates the release and attaches .exe + .msi;
+#   - release published from the web interface (whatever the tag name)
+#     → builds and attaches the binaries to that release;
+#   - manual run (Actions → Release → Run workflow) → produces the same
+#     binaries as build artifacts, without creating a release.
 #
-# Publier une version :
+# To publish a version:
 #   git tag -a v0.2.0 -m "Agent v0.2.0" && git push origin v0.2.0
 #
-# La version du tag est injectée dans le binaire (`-X ...agent.Version`), donc
-# `tiai-agent.exe version` et le champ `agent_version` des heartbeats la
-# reflètent — pas besoin de modifier le code source pour publier.
+# The tag's version is injected into the binary (`-X ...agent.Version`), so
+# `tiai-agent.exe version` and the `agent_version` field of heartbeats
+# reflect it — no need to change the source code to publish.
 #
-# Quatre jobs : les .exe se cross-compilent sur Linux ; le runner Windows les
-# signe, construit les .msi autour des .exe signés et signe ces .msi à leur
-# tour (WiX et signtool y sont chez eux) ; les images Docker se construisent en
-# parallèle ; la publication attend le tout pour attacher un jeu complet —
-# binaires, installateurs et empreintes — ou rien.
+# Four jobs: the .exe files are cross-compiled on Linux; the Windows runner
+# signs them, builds the .msi files around the signed .exe files and signs those
+# .msi files in turn (WiX and signtool are at home there); the Docker images
+# build in parallel; publishing waits for all of it to attach a complete set —
+# binaries, installers and checksums — or nothing.
 #
-# Signature Authenticode : par le certificat fourni dans les secrets du dépôt
-# (SIGNING_CERT_PFX_BASE64, SIGNING_CERT_PASSWORD), cf. DEPLOYMENT.md
-# § « Signature de l'agent ». Sans ces secrets, les binaires partent non signés
-# avec un avertissement ; la variable REQUIRE_SIGNING=true en fait une erreur.
+# Authenticode signing: with the certificate provided in the repository secrets
+# (SIGNING_CERT_PFX_BASE64, SIGNING_CERT_PASSWORD), see DEPLOYMENT.en.md,
+# "Signing the agent (Authenticode)". Without these secrets, the binaries go out
+# unsigned with a warning; the variable REQUIRE_SIGNING=true makes it an error.
 #
-# Images : ghcr.io/natimai-solutions/tiai-backend:<version> et
-# tiai-frontend:<version>, plus `latest` pour une version sans suffixe
-# (v1.2.0, pas v1.2.0-rc.1). Poussées seulement sur un tag ; un lancement
-# manuel les construit sans les publier.
+# Images: ghcr.io/natimai-solutions/tiai-backend:<version> and
+# tiai-frontend:<version>, plus `latest` for a version without a suffix
+# (v1.2.0, not v1.2.0-rc.1). Pushed only on a tag; a manual run
+# builds them without publishing them.
 #
-# Chaque release porte exactement cinq fichiers, toujours nommés pareil :
+# Each release carries exactly five files, always named the same:
 #   tiai-agent-windows-amd64.exe   tiai-agent-windows-arm64.exe
 #   tiai-agent-windows-amd64.msi   tiai-agent-windows-arm64.msi
 #   SHA256SUMS.txt
-# Pas d'exemplaire versionné en plus : la version est dans le tag, dans le
-# binaire et dans les empreintes, et deux noms pour un même fichier ne
-# faisaient qu'embrouiller le choix. Les anciennes releases restent
-# téléchargeables depuis la page Releases, chacune sous son tag.
+# No extra versioned copy: the version is in the tag, in the
+# binary and in the checksums, and two names for the same file only
+# muddled the choice. Older releases remain
+# downloadable from the Releases page, each under its tag.
 name: Release
 
 on:
   push:
     tags: ["v*"]
-  # Filet de sécurité : une release créée depuis l'interface web avec un tag
-  # sans préfixe `v` (ex. `0.0.3`) ne matche pas `push: tags` — cet événement
-  # garantit la compilation dans tous les cas. Si le tag est en `v*`, les deux
-  # événements se déclenchent : la concurrence par ref les sérialise et le
-  # second téléverse simplement à nouveau (`--clobber`), sans doublon.
+  # Safety net: a release created from the web interface with a tag
+  # without the `v` prefix (e.g. `0.0.3`) does not match `push: tags` — this event
+  # guarantees the build in every case. If the tag is `v*`, both
+  # events fire: per-ref concurrency serialises them and the
+  # second simply uploads again (`--clobber`), without duplicates.
   release:
     types: [published]
   workflow_dispatch:
@@ -58,11 +58,11 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# Moindre privilège (audit S29) : lecture par défaut, et chaque droit
-# d'écriture sur le seul job qui en a besoin. Chaque checkout oublie son jeton
-# (persist-credentials: false) : aucun job ne pousse avec lui — la release est
-# publiée par `gh`, avec GH_TOKEN —, il ne reste donc pas dans .git/config à
-# portée des étapes suivantes.
+# Least privilege (audit S29): read by default, and each write permission
+# on the one job that needs it. Every checkout drops its token
+# (persist-credentials: false): no job pushes with it — the release is
+# published by `gh`, with GH_TOKEN —, so it does not stay in .git/config within
+# reach of the steps that follow.
 permissions:
   contents: read
 
@@ -85,12 +85,12 @@ jobs:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
 
-      # Filet de sécurité : on ne publie pas un binaire dont les tests échouent.
+      # Safety net: we do not publish a binary whose tests fail.
       - name: Tests
         working-directory: agent
         run: go test ./...
 
-      - name: Résoudre la version
+      - name: Resolve the version
         id: version
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
@@ -99,16 +99,16 @@ jobs:
             version="0.0.0-dev.$(git rev-parse --short HEAD)"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "Version : ${version}"
+          echo "Version: ${version}"
 
-      # Go cross-compile sans toolchain externe : les deux cibles en quelques
-      # secondes, dans le même job (pas d'aller-retour par artefacts).
+      # Go cross-compiles without an external toolchain: both targets in a few
+      # seconds, in the same job (no round trip through artifacts).
       #
-      # Un seul fichier par architecture, au nom fixe : la version est dans le
-      # tag de la release, dans le binaire (`tiai-agent.exe version`) et dans
-      # SHA256SUMS.txt — un second exemplaire au nom versionné ne faisait que
-      # doubler la liste des fichiers sans dire lequel prendre. Le nom fixe est
-      # aussi ce qui fait marcher les liens `releases/latest/download/<nom>`.
+      # A single file per architecture, with a fixed name: the version is in the
+      # release tag, in the binary (`tiai-agent.exe version`) and in
+      # SHA256SUMS.txt — a second copy with a versioned name only
+      # doubled the file list without saying which one to take. The fixed name is
+      # also what makes the `releases/latest/download/<name>` links work.
       - name: Build
         working-directory: agent
         env:
@@ -123,14 +123,14 @@ jobs:
               -o "../dist/tiai-agent-windows-${arch}.exe" .
           done
 
-      # Permet de vérifier l'intégrité du binaire avant déploiement GPO. Les
-      # empreintes définitives (exe + msi) sont recalculées à la publication.
-      - name: Empreintes SHA-256
+      # Lets you check the binary's integrity before GPO deployment. The
+      # final checksums (exe + msi) are recomputed at publication.
+      - name: SHA-256 checksums
         working-directory: dist
         run: |
           sha256sum *.exe | tee SHA256SUMS.txt
 
-      - name: Artefact de build
+      - name: Build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tiai-agent-exe-${{ steps.version.outputs.version }}
@@ -138,32 +138,32 @@ jobs:
           if-no-files-found: error
 
   msi:
-    name: Signature et installateur Windows (.msi)
-    runs-on: windows-latest # WiX et signtool sont chez eux sous Windows
+    name: Signing and Windows installer (.msi)
+    runs-on: windows-latest # WiX and signtool are at home on Windows
     timeout-minutes: 30
     needs: agent
 
     env:
-      # Épinglée : l'extension doit correspondre exactement à la version du CLI
-      # (sinon WIX0144), et l'eulaId `wix7` accepté ci-dessous est propre à
-      # cette version majeure. Un `latest` implicite a déjà cassé le build à
-      # l'entrée en vigueur de l'EULA OSMF de WiX v7 (août 2026).
+      # Pinned: the extension must match the CLI version exactly
+      # (otherwise WIX0144), and the eulaId `wix7` accepted below is specific to
+      # this major version. An implicit `latest` already broke the build when
+      # the WiX v7 OSMF EULA came into force (August 2026).
       WIX_VERSION: "7.0.0"
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 — pour deploy/msi/Package.wxs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 — for deploy/msi/Package.wxs
         with:
           persist-credentials: false
 
-      - name: Récupérer les .exe
+      - name: Fetch the .exe files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tiai-agent-exe-${{ needs.agent.outputs.version }}
           path: dist
 
-      # Avant le MSI : le .exe que le MSI embarque, et donc le service
-      # installé sur chaque poste, est ainsi le binaire signé.
-      - name: Signer les .exe
+      # Before the MSI: this way the .exe the MSI embeds, and so the service
+      # installed on every computer, is the signed binary.
+      - name: Sign the .exe files
         shell: pwsh
         env:
           SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
@@ -172,19 +172,19 @@ jobs:
           REQUIRE_SIGNING: ${{ vars.REQUIRE_SIGNING }}
         run: ./.github/scripts/Sign-Authenticode.ps1 -Path (Get-ChildItem dist/*.exe).FullName
 
-      # `update` plutôt que `install` : idempotent si l'image du runner
-      # embarque déjà l'outil.
+      # `update` rather than `install`: idempotent if the runner image
+      # already ships the tool.
       #
-      # WiX v7 exige d'accepter l'EULA « Open Source Maintenance Fee »
-      # (https://wixtoolset.org/osmf/) avant toute commande : sans acceptation,
-      # `extension add` échoue (WIX7015) et le build ne trouve ensuite pas
-      # l'extension (WIX0144). `wix eula accept` vaut pour tout le job.
+      # WiX v7 requires accepting the "Open Source Maintenance Fee" EULA
+      # (https://wixtoolset.org/osmf/) before any command: without acceptance,
+      # `extension add` fails (WIX7015) and the build then cannot find
+      # the extension (WIX0144). `wix eula accept` holds for the whole job.
       #
-      # `shell: bash` et non le PowerShell par défaut : bash est lancé avec
-      # `-e`, donc l'échec d'une commande intermédiaire fait échouer l'étape —
-      # en PowerShell, seul le code de sortie de la dernière commande compte,
-      # ce qui a déjà masqué un `extension add` en échec.
-      - name: Installer WiX
+      # `shell: bash` and not the default PowerShell: bash is started with
+      # `-e`, so a failing intermediate command fails the step —
+      # in PowerShell, only the exit code of the last command counts,
+      # which has already hidden a failing `extension add`.
+      - name: Install WiX
         shell: bash
         run: |
           dotnet tool update --global wix --version "${WIX_VERSION}"
@@ -192,15 +192,15 @@ jobs:
           wix extension add --global "WixToolset.Util.wixext/${WIX_VERSION}"
           wix extension list --global
 
-      # Même règle que pour les .exe : un fichier par architecture, au nom fixe.
+      # Same rule as for the .exe files: one file per architecture, with a fixed name.
       - name: Build MSI
         shell: bash
         env:
           VERSION: ${{ needs.agent.outputs.version }}
         run: |
-          # Windows Installer exige une version numérique x.y.z : on tronque le
-          # suffixe des builds de dev (0.0.0-dev.abc123 → 0.0.0). La version
-          # complète reste dans le binaire embarqué.
+          # Windows Installer requires a numeric x.y.z version: we strip the
+          # suffix of dev builds (0.0.0-dev.abc123 → 0.0.0). The full
+          # version stays in the embedded binary.
           msi_version="${VERSION%%-*}"
           for arch in amd64 arm64; do
             case "${arch}" in
@@ -216,7 +216,7 @@ jobs:
               -o "dist/tiai-agent-windows-${arch}.msi"
           done
 
-      - name: Signer les .msi
+      - name: Sign the .msi files
         shell: pwsh
         env:
           SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
@@ -225,9 +225,9 @@ jobs:
           REQUIRE_SIGNING: ${{ vars.REQUIRE_SIGNING }}
         run: ./.github/scripts/Sign-Authenticode.ps1 -Path (Get-ChildItem dist/*.msi).FullName
 
-      # Le jeu publiable : les .exe tels que signés ici, et les .msi qui les
-      # embarquent. Les .exe non signés du job `agent` ne sont jamais publiés.
-      - name: Artefact de build
+      # The publishable set: the .exe files as signed here, and the .msi files that
+      # embed them. The unsigned .exe files from the `agent` job are never published.
+      - name: Build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tiai-agent-windows-${{ needs.agent.outputs.version }}
@@ -237,12 +237,12 @@ jobs:
           if-no-files-found: error
 
   images:
-    name: Image Docker (${{ matrix.component }})
+    name: Docker image (${{ matrix.component }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
       contents: read
-      packages: write # pousser les images Docker sur ghcr.io
+      packages: write # push the Docker images to ghcr.io
     needs: agent
     strategy:
       matrix:
@@ -255,7 +255,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - name: Connexion à ghcr.io
+      - name: Log in to ghcr.io
         if: github.ref_type == 'tag'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -263,10 +263,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # Le nom d'image doit être en minuscules ; le propriétaire du dépôt ne
-      # l'est pas (Natimai-Solutions). `latest` ne suit que les versions
-      # stables : une release candidate ne doit pas s'installer par défaut.
-      - name: Étiquettes
+      # The image name must be lowercase; the repository owner is
+      # not (Natimai-Solutions). `latest` only follows stable
+      # versions: a release candidate must not be installed by default.
+      - name: Tags
         id: tags
         env:
           VERSION: ${{ needs.agent.outputs.version }}
@@ -279,9 +279,9 @@ jobs:
             *) tags="${tags},${image}:latest" ;;
           esac
           echo "tags=${tags}" >> "$GITHUB_OUTPUT"
-          echo "Étiquettes : ${tags}"
+          echo "Tags: ${tags}"
 
-      - name: Construire et publier
+      - name: Build and publish
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ matrix.component }}
@@ -297,44 +297,44 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
   publish:
-    name: Publier la release
+    name: Publish the release
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # créer la release et téléverser les binaires
+      contents: write # create the release and upload the binaries
     needs: [agent, msi, images]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 0 # --generate-notes a besoin de l'historique des tags
+          fetch-depth: 0 # --generate-notes needs the tag history
 
-      # Seulement l'artefact du job Windows : il porte les .exe signés.
-      # Celui du job `agent` contient les mêmes .exe avant signature.
-      - name: Rassembler les binaires
+      # Only the Windows job's artifact: it carries the signed .exe files.
+      # The `agent` job's one holds the same .exe files before signing.
+      - name: Gather the binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tiai-agent-windows-${{ needs.agent.outputs.version }}
           path: dist
 
-      # Recalculées ici pour couvrir exe et msi dans un seul fichier.
-      - name: Empreintes SHA-256
+      # Recomputed here to cover exe and msi in a single file.
+      - name: SHA-256 checksums
         working-directory: dist
         run: |
           sha256sum *.exe *.msi | tee SHA256SUMS.txt
 
-      # Une release peut déjà exister pour ce tag : créée depuis l'interface web
-      # (ce qui pousse le tag et déclenche donc ce workflow), ou laissée par une
-      # exécution précédente que l'on rejoue. `gh release create` échoue dans ce
-      # cas — on téléverse alors dans la release existante.
-      - name: Publier la release
+      # A release may already exist for this tag: created from the web interface
+      # (which pushes the tag and so triggers this workflow), or left by a
+      # previous run being replayed. `gh release create` fails in that
+      # case — so we upload into the existing release instead.
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} déjà présente → mise à jour des binaires."
+            echo "Release ${GITHUB_REF_NAME} already exists → updating the binaries."
             gh release upload "${GITHUB_REF_NAME}" \
               dist/*.exe dist/*.msi dist/SHA256SUMS.txt --clobber
           else

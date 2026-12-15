@@ -1,8 +1,8 @@
-# Sécurité en continu (repris de natimai-paie) : secrets commis, dépendances
-# vulnérables des trois écosystèmes, image du backend, analyse statique.
-# Sur chaque PR, sur main, et chaque lundi pour les bases de vulnérabilités qui
-# évoluent sans que le dépôt change. Chaque checkout oublie son jeton
-# (persist-credentials: false, audit S29) : aucun job ne pousse.
+# Continuous security (taken from natimai-paie): committed secrets, vulnerable
+# dependencies of the three ecosystems, backend image, static analysis.
+# On every PR, on main, and every Monday for the vulnerability databases that
+# change without the repository changing. Every checkout drops its token
+# (persist-credentials: false, audit S29): no job pushes.
 name: Security
 
 on:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   secrets:
-    name: Secrets commis (gitleaks)
+    name: Committed secrets (gitleaks)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,9 +30,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Binaire vérifié par empreinte plutôt qu'une action tierce : rien
-      # d'autre que gitleaks ne tourne avec l'historique complet du dépôt.
-      - name: gitleaks sur tout l'historique
+      # Binary verified by checksum rather than a third-party action: nothing
+      # but gitleaks runs with the repository's full history.
+      - name: gitleaks on the full history
         env:
           GITLEAKS_VERSION: "8.30.1"
           GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -46,7 +46,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --no-banner --exit-code 1 .
 
   python-deps:
-    name: Dépendances Python (pip-audit)
+    name: Python dependencies (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -57,13 +57,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      # --no-emit-project : le paquet local n'est pas sur PyPI, pip-audit ne
-      # saurait pas l'auditer (et n'a pas à le faire).
+      # --no-emit-project: the local package is not on PyPI, pip-audit could
+      # not audit it (and does not need to).
       - run: uv export --no-dev --no-hashes --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
       - run: uvx pip-audit --strict -r "$RUNNER_TEMP/requirements.txt"
 
   js-deps:
-    name: Dépendances JavaScript (npm audit)
+    name: JavaScript dependencies (npm audit)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -76,15 +76,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-      # npm 11, comme la CI : le verrou est écrit par npm 11 (Dependabot), et
-      # npm 10 y lit mal les marqueurs `dev` — `--omit=dev` compterait alors
-      # des dépendances de développement.
+      # npm 11, like CI: the lockfile is written by npm 11 (Dependabot), and
+      # npm 10 misreads its `dev` markers — `--omit=dev` would then count
+      # development dependencies.
       - run: npm install -g npm@11
-      # Lit le lockfile, sans rien installer.
+      # Reads the lockfile, without installing anything.
       - run: npm audit --omit=dev --audit-level=moderate
 
   go-deps:
-    name: Dépendances Go (govulncheck)
+    name: Go dependencies (govulncheck)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -98,19 +98,19 @@ jobs:
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
-      # govulncheck ne signale que le code réellement atteint, bibliothèque
-      # standard comprise : une alerte ici vise le binaire publié, qui est
-      # compilé avec cette même version de Go (release.yml). Deux passes, car
-      # le vrai code de l'agent est derrière l'étiquette de build windows.
-      # L'outil est installé avant, pour le runner : avec `go run` sous
-      # GOOS=windows, il serait compilé en .exe et ne pourrait pas s'exécuter.
-      - name: Installer govulncheck
+      # govulncheck only reports code that is actually reached, standard
+      # library included: an alert here concerns the published binary, which is
+      # built with this same Go version (release.yml). Two passes, because
+      # the agent's real code sits behind the windows build tag.
+      # The tool is installed beforehand, for the runner: with `go run` under
+      # GOOS=windows, it would be built as an .exe and could not run.
+      - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
       - name: govulncheck (windows)
         run: govulncheck ./...
         env:
           GOOS: windows
-      - name: govulncheck (linux, stubs de dev)
+      - name: govulncheck (linux, dev stubs)
         run: govulncheck ./...
 
   image:
@@ -146,7 +146,7 @@ jobs:
           exit-code: "1"
 
   semgrep:
-    name: Analyse statique (Semgrep)
+    name: Static analysis (Semgrep)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -154,13 +154,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      # Règles maison (.semgrep/) : les invariants propres à Tia'i, bloquants.
-      - name: Règles maison
+      # In-house rules (.semgrep/): Tia'i's own invariants, blocking.
+      - name: In-house rules
         run: uvx semgrep@1.182.1 scan --metrics=off --error --config .semgrep/ .
-      # Packs du registre : informatifs tant que leur premier passage n'a pas
-      # été trié — un constat accepté s'annote `# nosemgrep: <id>` avec sa
-      # raison, puis l'étape devient bloquante (retirer continue-on-error).
-      - name: Packs du registre (informatif)
+      # Registry packs: informational until their first run has been
+      # triaged — an accepted finding is annotated `# nosemgrep: <id>` with its
+      # reason, then the step becomes blocking (remove continue-on-error).
+      - name: Registry packs (informational)
         continue-on-error: true
         run: >-
           uvx semgrep@1.182.1 scan --metrics=off --error

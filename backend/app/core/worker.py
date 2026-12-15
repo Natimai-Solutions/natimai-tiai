@@ -248,12 +248,21 @@ async def refresh_compliance() -> int:
 
 async def sync_directory() -> int:
     """Ask the directory readers for their reading every
-    ``DIRECTORY_SYNC_MINUTES``, drop the designations that fell, and mark
-    stale the postes of a domain no longer read (plan-lecture-annuaire)."""
+    ``DIRECTORY_SYNC_MINUTES`` — or, in mode ``ldap``, read the domain
+    itself — drop the designations that fell, and mark stale the postes of
+    a domain no longer read (plan-lecture-annuaire)."""
     from app.features.directory import crud as directory_crud
+    from app.features.directory import sync as directory_sync
 
     if not directory_crud.enabled():
         return 0
+    if directory_crud.ldap_mode():
+        # The server reads the domain itself, when a reading is due.
+        async with AsyncSession(engine) as session:
+            result = await directory_sync.sync_ldap(session, utcnow())
+            await directory_crud.mark_stale(session, utcnow())
+            await session.commit()
+        return 1 if result is not None else 0
     async with AsyncSession(engine) as session:
         now = utcnow()
         queued = await directory_crud.queue_reads(session, now)

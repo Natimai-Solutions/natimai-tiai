@@ -1,5 +1,7 @@
 # Tia'i — Agent (Windows)
 
+*English version: [README.en.md](README.en.md)*
+
 Service Windows léger, déployé par GPO, qui interroge le serveur (polling),
 remonte l'état Defender, l'antivirus enregistré (tiers compris), la session
 utilisateur ouverte, l'adresse IP et l'état **Windows Update** du poste, et

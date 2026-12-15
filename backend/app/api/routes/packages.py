@@ -55,17 +55,25 @@ _MAX_ARG_LEN = 1024
 
 def _cause(code: str, **params: Any) -> dict[str, Any]:
     """What the console words an error's detail from, in its reader's language
-    (plan ``dev/plan-console-bilingue.md``): ``details.cause``, beside the
-    French ``message`` an older console and other clients still read."""
+    (plan ``dev/plan-console-bilingue.md``): ``details.cause``. The
+    ``message`` beside it is a technical English fallback, for logs and
+    scripts — never what anyone should compare (DEPLOYMENT.md, « Erreurs de
+    l'API »)."""
     return {"code": code, "params": params}
 
 
-def _invalid(message: str, cause: dict[str, Any], **details: Any) -> AppError:
+def _invalid(
+    message: str, french: str, cause: dict[str, Any], **details: Any
+) -> AppError:
+    """``message`` in English for logs and scripts; ``french``, the sentence
+    an older console still shows, kept as ``details.reason`` until its
+    announced removal (DEPLOYMENT.md, « Erreurs de l'API ») — unless the
+    error already gives a ``reason`` of its own, which stays."""
     return AppError(
         code=ErrorCode.PACKAGE_INVALID,
         status_code=422,
         message=message,
-        details={**details, "cause": cause},
+        details={"reason": french, **details, "cause": cause},
     )
 
 
@@ -382,22 +390,30 @@ def _apply(package: Package, fields: dict[str, Any]) -> None:
     if package.kind == PackageKind.WINGET:
         if not package.winget_id or not WINGET_ID.fullmatch(package.winget_id):
             raise _invalid(
+                "Invalid winget identifier (e.g. Mozilla.Firefox)",
                 "Identifiant winget invalide (ex. Mozilla.Firefox)",
                 _cause("winget_id_invalid"),
             )
         if package.winget_version and not WINGET_VERSION.fullmatch(
             package.winget_version
         ):
-            raise _invalid("Version winget invalide", _cause("winget_version_invalid"))
+            raise _invalid(
+                "Invalid winget version",
+                "Version winget invalide",
+                _cause("winget_version_invalid"),
+            )
         if package.install_run or package.uninstall_run:
             raise _invalid(
-                "Un paquet winget ne lance pas de fichier", _cause("winget_runs_file")
+                "A winget package runs no file",
+                "Un paquet winget ne lance pas de fichier",
+                _cause("winget_runs_file"),
             )
         if not package.detect_name:
             package.detect_name = package.name
     else:
         if package.winget_id or package.winget_version:
             raise _invalid(
+                "A files package has no winget identifier",
                 "Un paquet de fichiers n'a pas d'identifiant winget",
                 _cause("files_with_winget_id"),
             )
@@ -412,6 +428,7 @@ def _apply(package: Package, fields: dict[str, Any]) -> None:
             refusal = manifest.file_name_refusal(value)
             if refusal is not None:
                 raise _invalid(
+                    f"File to run {value!r} refused ({refusal.code})",
                     f"Fichier à lancer « {value} » refusé : {refusal.message}",
                     _cause(
                         "run_file_refused",
@@ -424,11 +441,13 @@ def _apply(package: Package, fields: dict[str, Any]) -> None:
                 )
         if package.uninstall_run == manifest.MSIEXEC and not package.uninstall_args:
             raise _invalid(
+                "Uninstalling with msiexec: give the arguments (e.g. /x {product code} /qn)",
                 "Désinstallation par msiexec : indiquer les arguments (ex. /x {code produit} /qn)",
                 _cause("msiexec_uninstall_args_required"),
             )
         if package.install_run == manifest.MSIEXEC and not package.install_args:
             raise _invalid(
+                "Installing with msiexec: give the arguments (e.g. /i {dir}\\app.msi /qn)",
                 "Installation par msiexec : indiquer les arguments (ex. /i {dir}\\app.msi /qn)",
                 _cause("msiexec_install_args_required"),
             )
@@ -440,6 +459,8 @@ def _apply(package: Package, fields: dict[str, Any]) -> None:
             # an argument, and "{dir}\mon appli -x64.msi" holds one that
             # starts like the switch.
             raise _invalid(
+                "The installation runs an uninstallation (msiexec /x, /uninstall "
+                "or REMOVE=): put this command in the package's uninstallation",
                 manifest.INSTALL_REMOVES,
                 _cause("install_removes", argument=removal),
                 field="install_args",
@@ -531,6 +552,7 @@ async def update_package(
 def _require_files_kind(package: Package) -> None:
     if package.kind != PackageKind.FILES:
         raise _invalid(
+            "This is a winget package: it has no files",
             "Ce paquet est un paquet winget : il n'a pas de fichiers",
             _cause("winget_has_no_files"),
         )
@@ -603,7 +625,7 @@ async def _store_uploads(
             raise AppError(
                 code=ErrorCode.PACKAGE_FILE_NAME_INVALID,
                 status_code=422,
-                message=f"« {name} » refusé : {refusal.message}",
+                message=f"File name {name!r} refused ({refusal.code})",
                 details={
                     "name": name,
                     "reason": refusal.message,
@@ -619,7 +641,10 @@ async def _store_uploads(
             raise AppError(
                 code=ErrorCode.PACKAGE_FILE_NAME_INVALID,
                 status_code=422,
-                message=f"« {name} » refusé : {reason}",
+                message=(
+                    f"File name {name!r} refused: same name as {other!r} but "
+                    "for the case (one file on Windows)"
+                ),
                 details={
                     "name": name,
                     "same_as": other,
@@ -637,7 +662,7 @@ async def _store_uploads(
             raise AppError(
                 code=ErrorCode.PACKAGE_FILE_TOO_LARGE,
                 status_code=413,
-                message="Fichier trop volumineux",
+                message="File too large",
                 details={"max_bytes": settings.PACKAGE_MAX_BYTES},
             ) from None
         with stored.path.open("rb") as f:
@@ -763,7 +788,7 @@ async def attach_signature(
         raise AppError(
             code=ErrorCode.PACKAGE_NOT_READY,
             status_code=409,
-            message="Le paquet n'est pas complet",
+            message="The package is not complete",
             details={
                 "problems": [p.message for p in problems],
                 "causes": [_cause(p.code, **p.params) for p in problems],
@@ -777,8 +802,8 @@ async def attach_signature(
         raise AppError(
             code=ErrorCode.PACKAGE_SIGNATURE_INVALID,
             status_code=422,
-            message=str(exc),
-            details={"cause": _cause(exc.code, **exc.params)},
+            message=f"Signature file refused ({exc.code})",
+            details={"cause": _cause(exc.code, **exc.params), "reason": str(exc)},
         ) from None
     package.signature = verified.signature
     package.signature_algorithm = verified.algorithm

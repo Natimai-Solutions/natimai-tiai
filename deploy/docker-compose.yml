@@ -1,33 +1,33 @@
-# Stack serveur Tiai — db + backend + worker + frontend + caddy.
-# Les agents Windows ne sont PAS dans Docker (ils tournent sur les postes).
+# Tiai server stack — db + backend + worker + frontend + caddy.
+# The Windows agents are NOT in Docker (they run on the computers).
 #
-# Démarrage : cp .env.example .env && docker compose up -d
-# TLS terminé par Caddy (certificat de l'AC interne, cf. deploy/certs/).
+# Start: cp .env.example .env && docker compose up -d
+# TLS terminated by Caddy (internal CA certificate, see deploy/certs/).
 #
-# Images : backend et console sont publiées à chaque release sous
-# ghcr.io/natimai-solutions/tiai-{backend,frontend}:<version>. La version suit
-# TIAI_VERSION (.env) ; Compose tire l'image publiée et ne reconstruit depuis
-# les sources (`build:`) que si elle est introuvable — ou sur demande :
-# `docker compose up -d --build`. Mise à jour : cf. DEPLOYMENT.md
-# § « Mettre à jour le serveur ».
+# Images: backend and console are published with each release as
+# ghcr.io/natimai-solutions/tiai-{backend,frontend}:<version>. The version follows
+# TIAI_VERSION (.env); Compose pulls the published image and only builds from
+# source (`build:`) if it cannot be found — or on request:
+# `docker compose up -d --build`. Updating: see DEPLOYMENT.en.md,
+# "Updating the server".
 
-# Rotation des journaux Docker : sans elle, le pilote json-file grossit sans
-# limite et finit par remplir le disque du serveur. 5 × 10 Mio par conteneur.
+# Docker log rotation: without it, the json-file driver grows without
+# limit and ends up filling the server's disk. 5 × 10 MiB per container.
 x-logging: &logging
   driver: json-file
   options:
     max-size: "10m"
     max-file: "5"
 
-# Hôte Docker derrière le proxy d'un établissement : le bloc « proxies » de
-# ~/.docker/config.json sert au build (téléchargements) mais Compose l'injecte
-# aussi, en HTTP_PROXY/HTTPS_PROXY et leurs minuscules, dans TOUS les
-# conteneurs. Les échanges internes à la stack (healthchecks vers 127.0.0.1,
-# Caddy vers backend et frontend) ne doivent jamais y passer : le proxy ne
-# connaît pas ces noms et répond par son portail, en boucle. Une variable
-# posée ici l'emporte sur celle de config.json, casse par casse — d'où les
-# deux formes. Le trafic sortant du backend (Mailgun) continue, lui, de suivre
-# le proxy de config.json, ou MAILGUN_PROXY_URL.
+# Docker host behind a school's proxy: the "proxies" block of
+# ~/.docker/config.json is used for the build (downloads) but Compose also
+# injects it, as HTTP_PROXY/HTTPS_PROXY and their lowercase forms, into ALL
+# containers. Traffic internal to the stack (healthchecks to 127.0.0.1,
+# Caddy to backend and frontend) must never go through it: the proxy does not
+# know these names and answers with its portal, in a loop. A variable
+# set here overrides the one from config.json, case by case — hence the
+# two forms. The backend's outbound traffic (Mailgun) still follows
+# the proxy from config.json, or MAILGUN_PROXY_URL.
 x-no-proxy: &no-proxy
   NO_PROXY: "localhost,127.0.0.1,backend,frontend,db,caddy"
   no_proxy: "localhost,127.0.0.1,backend,frontend,db,caddy"
@@ -38,17 +38,17 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      # Compte d'administration (superutilisateur) : initialisation, sauvegardes.
+      # Administration account (superuser): initialisation, backups.
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      # Rôle applicatif, créé par db/app-role.sh (cf. DEPLOYMENT.md).
+      # Application role, created by db/app-role.sh (see DEPLOYMENT.en.md).
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-tiai_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
     volumes:
       - db_data:/var/lib/postgresql/data
-      # Lancé par l'image à la première initialisation du volume ; à lancer à
-      # la main une fois sur une base existante (DEPLOYMENT.md).
+      # Run by the image when the volume is first initialised; run it by
+      # hand once on an existing database (DEPLOYMENT.en.md).
       - ./db/app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -56,13 +56,13 @@ services:
       timeout: 5s
       retries: 5
 
-  # Sauvegarde quotidienne de la base dans ./backups (cf. DEPLOYMENT.md
-  # § « Sauvegardes et restauration »). Image construite ici (backup/Dockerfile) :
-  # celle de `db`, même tag — un pg_dump de la même version que le serveur —
-  # plus `age`, pour le chiffrement optionnel des dumps. Pas d'`image:` : rien
-  # à tirer d'un registre, `docker compose pull` la saute et `up` la construit.
-  # Hôte qui ne joint pas le miroir d'Alpine : la construire ailleurs et la
-  # charger (`docker load`) sous le nom <projet>-db-backup, cf. DEPLOYMENT.md.
+  # Daily backup of the database into ./backups (see DEPLOYMENT.en.md,
+  # "Backups and restore"). Image built here (backup/Dockerfile):
+  # that of `db`, same tag — a pg_dump of the same version as the server —
+  # plus `age`, for the optional encryption of the dumps. No `image:`: nothing
+  # to pull from a registry, `docker compose pull` skips it and `up` builds it.
+  # Host that cannot reach the Alpine mirror: build it elsewhere and
+  # load it (`docker load`) as <project>-db-backup, see DEPLOYMENT.en.md.
   db-backup:
     build:
       context: ./backup
@@ -72,17 +72,17 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      # Pour la restauration : les objets restaurés reviennent au rôle applicatif.
+      # For restoring: the restored objects go back to the application role.
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-tiai_app}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
-      # Clé(s) publique(s) age (age1…) : dumps chiffrés en .dump.age. Vide : en clair.
+      # age public key(s) (age1…): dumps encrypted as .dump.age. Empty: in cleartext.
       BACKUP_ENCRYPT_RECIPIENT: ${BACKUP_ENCRYPT_RECIPIENT:-}
     entrypoint: ["sh", "/backup.sh"]
     volumes:
       - ./backup/backup.sh:/backup.sh:ro
       - ./backups:/backups
-      # Les pièces jointes du journal, en lecture seule : copiées après chaque
-      # dump dans ./backups/attachments (une photo ne se reconstruit pas).
+      # The log attachments, read-only: copied after each
+      # dump into ./backups/attachments (a photo cannot be rebuilt).
       - attachments:/attachments:ro
     depends_on:
       db:
@@ -98,33 +98,33 @@ services:
     environment:
       <<: *no-proxy
       POSTGRES_SERVER: db
-      # Le rôle applicatif, jamais le superutilisateur : le backend refuse de
-      # démarrer hors ENVIRONMENT=local s'il se retrouve superutilisateur.
+      # The application role, never the superuser: the backend refuses to
+      # start outside ENVIRONMENT=local if it finds itself superuser.
       POSTGRES_USER: ${POSTGRES_APP_USER:-tiai_app}
-      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD manquant, cf. DEPLOYMENT.md « Rôle applicatif PostgreSQL »}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD missing, see DEPLOYMENT.en.md, "PostgreSQL application role"}
     command: ["api"]
-    # Sans root ni capacité (audit S32) : l'entrypoint démarre en root le
-    # temps de confier les volumes des paquets et des pièces jointes au compte
-    # `tiai`, puis l'abandonne — d'où les trois seules capacités gardées,
-    # perdues aussitôt après.
+    # No root and no capabilities (audit S32): the entrypoint starts as root
+    # long enough to hand the package and attachment volumes over to the
+    # `tiai` account, then drops it — hence the only three capabilities kept,
+    # lost immediately afterwards.
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
-    # Les fichiers des paquets de déploiement, un par empreinte SHA-256
-    # (PACKAGES_DIR). À sauvegarder avec la base, ou à tenir pour
-    # reconstructible depuis les installateurs d'origine.
-    # Les pièces jointes du journal (ATTACHMENTS_DIR), un fichier par
-    # empreinte : elles, à la différence des paquets, ne se reconstruisent
-    # pas — db-backup les copie avec les dumps. Sans ce volume, l'API refuse
-    # les dépôts (503 attachment.store_unavailable).
+    # The deployment package files, one per SHA-256 digest
+    # (PACKAGES_DIR). To be backed up with the database, or considered
+    # rebuildable from the original installers.
+    # The log attachments (ATTACHMENTS_DIR), one file per
+    # digest: unlike packages, they cannot be rebuilt
+    # — db-backup copies them with the dumps. Without this volume, the API refuses
+    # uploads (503 attachment.store_unavailable).
     volumes:
       - packages:/data/packages
       - attachments:/data/attachments
-    # Sain quand l'API répond ET joint la base : /health renvoie 200 dans les
-    # deux cas, c'est le champ `database` qui tranche — lu en JSON par le
-    # Python de l'image, sans dépendre d'un outil de plus, et sans proxy quoi
-    # que dise l'environnement (ProxyHandler vide). start_period couvre les
-    # migrations Alembic rejouées au démarrage.
+    # Healthy when the API answers AND reaches the database: /health returns 200 in
+    # both cases, the `database` field decides — read as JSON by the
+    # image's Python, without depending on one more tool, and without a proxy whatever
+    # the environment says (empty ProxyHandler). start_period covers the
+    # Alembic migrations replayed at startup.
     healthcheck:
       test:
         - CMD
@@ -149,20 +149,20 @@ services:
     environment:
       <<: *no-proxy
       POSTGRES_SERVER: db
-      # Le rôle applicatif, jamais le superutilisateur : le backend refuse de
-      # démarrer hors ENVIRONMENT=local s'il se retrouve superutilisateur.
+      # The application role, never the superuser: the backend refuses to
+      # start outside ENVIRONMENT=local if it finds itself superuser.
       POSTGRES_USER: ${POSTGRES_APP_USER:-tiai_app}
-      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD manquant, cf. DEPLOYMENT.md « Rôle applicatif PostgreSQL »}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD missing, see DEPLOYMENT.en.md, "PostgreSQL application role"}
     command: ["worker"]
-    # Sans root ni capacité (audit S32) : l'entrypoint démarre en root le
-    # temps de confier le volume des paquets au compte `tiai`, puis l'abandonne
-    # — d'où les trois seules capacités gardées, perdues aussitôt après.
+    # No root and no capabilities (audit S32): the entrypoint starts as root
+    # long enough to hand the package volume over to the `tiai` account, then drops it
+    # — hence the only three capabilities kept, lost immediately afterwards.
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
-    # Le worker n'expose aucun port : il touche un fichier témoin à la fin de
-    # chaque tour de boucle (30 s), et il est déclaré malade quand ce fichier
-    # a plus de 5 min — une boucle bloquée, pas un résumé un peu long.
+    # The worker exposes no port: it touches a marker file at the end of
+    # each loop iteration (30 s), and it is declared unhealthy when that file
+    # is more than 5 min old — a stuck loop, not a slightly long summary.
     healthcheck:
       test:
         - CMD
@@ -184,7 +184,7 @@ services:
     restart: unless-stopped
     logging: *logging
     environment: *no-proxy
-    # -Y off : jamais de proxy pour sonder son propre nginx.
+    # -Y off: never a proxy to probe its own nginx.
     healthcheck:
       test: ["CMD", "wget", "-q", "-Y", "off", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 30s
@@ -192,13 +192,13 @@ services:
       retries: 3
 
   caddy:
-    # Version mineure épinglée : une montée de Caddy est une décision, pas un
-    # effet de bord d'un `docker compose pull`.
+    # Minor version pinned: upgrading Caddy is a decision, not a
+    # side effect of a `docker compose pull`.
     image: caddy:2.11-alpine
     restart: unless-stopped
     logging: *logging
-    # Seules variables dont le Caddyfile a besoin — pas d'`env_file: .env` ici,
-    # qui exposerait inutilement les secrets du backend au conteneur Caddy.
+    # Only the variables the Caddyfile needs — no `env_file: .env` here,
+    # which would needlessly expose the backend's secrets to the Caddy container.
     environment:
       <<: *no-proxy
       TIAI_SERVER_NAME: ${TIAI_SERVER_NAME:-tiai.natimai.local}
@@ -211,8 +211,8 @@ services:
       - ./certs:/etc/caddy/certs:ro
       - caddy_data:/data
       - caddy_config:/config
-    # L'API d'administration de Caddy (localhost:2019) répond tant que le
-    # processus tourne et que sa configuration est chargée.
+    # Caddy's admin API (localhost:2019) answers as long as the
+    # process is running and its configuration is loaded.
     healthcheck:
       test: ["CMD", "wget", "-q", "-Y", "off", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
       interval: 30s

@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 vi.mock('src/services/directory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('src/services/directory')>()),
   getDirectoryState: vi.fn(),
+  testLdap: vi.fn(),
   confirmMoves: vi.fn(),
   discardMoves: vi.fn(),
 }));
@@ -16,6 +17,7 @@ import {
   confirmMoves,
   discardMoves,
   getDirectoryState,
+  testLdap,
   type DirectoryState,
 } from 'src/services/directory';
 import { useAuthStore } from 'src/stores/auth';
@@ -120,6 +122,57 @@ describe('SettingsDirectoryCard', () => {
     const w = await mountCard(['settings:read', 'settings:write']);
     expect(w.text()).toContain('n’est pas affiché à un compte limité');
     expect(w.find('[data-test="directory-mode"]').exists()).toBe(false);
+  });
+
+  it('shows where the server reads in mode ldap, never a password, and tests the connection', async () => {
+    vi.mocked(getDirectoryState).mockResolvedValue(
+      state({
+        mode: 'ldap',
+        domains_without_reader: [],
+        status_counts: { verified: 400, stale: 2 },
+        wol_relay: true,
+        ldap: {
+          urls: ['ldaps://dc1.lycee.local'],
+          bind_dn: 'CN=svc-tiai,DC=lycee,DC=local',
+          base_dn: 'OU=Postes,DC=lycee,DC=local',
+          ca_file: true,
+          plaintext_allowed: false,
+          last_attempt_at: '2026-12-10T08:00:00Z',
+          last_success_at: '2026-12-10T07:00:00Z',
+          objects_read: 412,
+          error: 'certificate',
+        },
+      }),
+    );
+    const w = await mountCard(['settings:read', 'settings:write']);
+    expect(w.find('[data-test="directory-mode"]').text()).toContain('DIRECTORY_VERIFY=ldap');
+    const ldap = w.find('[data-test="ldap"]');
+    expect(ldap.text()).toContain('ldaps://dc1.lycee.local');
+    expect(ldap.text()).toContain('412 objet(s)');
+    expect(w.find('[data-test="ldap-error"]').text()).toContain('certificat du contrôleur refusé');
+    // No reader to designate in this mode.
+    expect(w.text()).not.toContain('Lecteurs :');
+    expect(w.text()).not.toContain('sans lecteur');
+    expect(w.find('[data-test="relays"]').text()).toContain('passent en premier');
+    expect(w.find('[data-test="stale-link"]').exists()).toBe(true);
+
+    vi.mocked(testLdap).mockResolvedValue({
+      ok: false,
+      code: 'credentials',
+      domain: null,
+      netbios_name: null,
+    });
+    await w.find('[data-test="ldap-test"]').trigger('click');
+    await flushPromises();
+    expect(testLdap).toHaveBeenCalledOnce();
+  });
+
+  it('says the relays rest on the agents’ word when nothing is read', async () => {
+    vi.mocked(getDirectoryState).mockResolvedValue(
+      state({ mode: 'off', domains: [], wol_relay: true }),
+    );
+    const w = await mountCard(['settings:read']);
+    expect(w.find('[data-test="relays"]').text()).toContain('emplacement déclaré');
   });
 
   it('says so when the state cannot be read', async () => {

@@ -1,4 +1,5 @@
 import ipaddress
+import os
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -600,9 +601,9 @@ class Settings(BaseSettings):
     # are. ``relay``: postes designated in the console (« lecteurs
     # d'annuaire ») read the computer objects of their domain through ADSI,
     # and the server files and checks the postes by that reading instead.
-    # (``ldap``, the server binding to a DC itself, is planned and refused
-    # until it exists.)
-    DIRECTORY_VERIFY: Literal["off", "relay"] = "off"
+    # ``ldap``: the server binds to a domain controller itself (one domain),
+    # with a read-only service account (``LDAP_*`` below), from the worker.
+    DIRECTORY_VERIFY: Literal["off", "relay", "ldap"] = "off"
     # How often each reader is asked for a full reading, in minutes.
     DIRECTORY_SYNC_MINUTES: int = Field(default=60, ge=5, le=24 * 60)
     # Past this, a reading not renewed is « périmée » and verifies nothing.
@@ -610,6 +611,26 @@ class Settings(BaseSettings):
     # A reading that would move more postes than this at once waits for an
     # administrator's confirmation.
     DIRECTORY_CONFIRM_MOVES: int = Field(default=20, ge=1, le=100_000)
+    # Mode ``relay`` (plan §4.2): how long the source address a reader was
+    # last seen from names its site — the egress the relays of the site
+    # share — for the verified wake relays.
+    DIRECTORY_SITE_WINDOW_MINUTES: int = Field(default=30, ge=1, le=24 * 60)
+    # Mode ``ldap``: the domain controllers of ONE domain, tried in order
+    # (``ldaps://dc1.lycee.local,ldaps://dc2.lycee.local``). ``ldap://`` goes
+    # through StartTLS; without it only with LDAP_ALLOW_PLAINTEXT.
+    LDAP_URL: Annotated[list[str] | str, BeforeValidator(parse_list)] = []
+    # A read-only service account (simple bind) and the root of the computer
+    # objects. The password never leaves the server: no API returns it, no
+    # log writes it.
+    LDAP_BIND_DN: str = ""
+    LDAP_BIND_PASSWORD: str = ""
+    LDAP_BASE_DN: str = ""
+    # The CA that signed the DCs' certificates (PEM file). Empty: the
+    # system's trust store.
+    LDAP_CA_FILE: str = ""
+    LDAP_ALLOW_PLAINTEXT: bool = False
+    # Per operation: connecting, binding, one page of a search.
+    LDAP_TIMEOUT_SECONDS: int = Field(default=15, ge=1, le=300)
 
     # --- Wake-on-LAN ---
     # The magic packet is emitted by the server, not by an agent: the machine it
@@ -703,6 +724,14 @@ class Settings(BaseSettings):
     # for another relay to take (the claiming poste switched off, or dropped
     # it). Within the wake's own TTL.
     WOL_RELAY_CLAIM_TIMEOUT_SECONDS: int = Field(default=180, ge=30, le=3600)
+    # Verified relays (plan-lecture-annuaire.md §4.2, with DIRECTORY_VERIFY):
+    # where the server can check that a poste is on the target's site, a
+    # poste it cannot vouch for waits this long before taking a wake — the
+    # verified ones go first. ``WOL_RELAY_VERIFIED_ONLY`` leaves it out
+    # altogether. Where nothing can be checked (no reading, no reader seen),
+    # every relay is as before.
+    WOL_RELAY_UNVERIFIED_GRACE_SECONDS: int = Field(default=180, ge=0, le=3600)
+    WOL_RELAY_VERIFIED_ONLY: bool = False
     # Who may tell the API the client's address (X-Forwarded-For), besides
     # loopback: CIDR networks, and host names resolved in the compose network
     # (Caddy's service). Anyone else's header is ignored (audit S28).
@@ -855,6 +884,35 @@ class Settings(BaseSettings):
                     "set TRUSTED_PROXIES_ALLOW_WIDE=true if that whole network "
                     "is made of proxies"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _ldap_is_complete(self) -> Self:
+        """Mode ``ldap`` refuses to start on a half-written configuration,
+        or on a cleartext bind nobody asked for (plan §5, §7): the service
+        account's password would cross the network readable."""
+        if self.DIRECTORY_VERIFY != "ldap":
+            return self
+        urls = [self.LDAP_URL] if isinstance(self.LDAP_URL, str) else self.LDAP_URL
+        urls = [u for u in urls if u]
+        missing = [
+            name
+            for name, value in (
+                ("LDAP_URL", urls),
+                ("LDAP_BIND_DN", self.LDAP_BIND_DN),
+                ("LDAP_BIND_PASSWORD", self.LDAP_BIND_PASSWORD),
+                ("LDAP_BASE_DN", self.LDAP_BASE_DN),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError("DIRECTORY_VERIFY=ldap needs " + ", ".join(missing))
+        for url in urls:
+            scheme = url.split("://", 1)[0].lower() if "://" in url else ""
+            if scheme not in ("ldap", "ldaps"):
+                raise ValueError(f"LDAP_URL: {url!r} is not an ldaps:// or ldap:// URL")
+        if self.LDAP_CA_FILE and not os.path.isfile(self.LDAP_CA_FILE):
+            raise ValueError(f"LDAP_CA_FILE: {self.LDAP_CA_FILE!r} is not a file")
         return self
 
     @model_validator(mode="after")

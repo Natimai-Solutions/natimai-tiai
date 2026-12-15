@@ -121,7 +121,7 @@ import { notify } from 'src/utils/notify';
 
 /**
  * « Procédure pour ce modèle » (C11), at the head of a poste's
- * « Interventions » tab — where the technician is when repairing: the note
+ * « Historique » (History) tab — where the technician is when repairing: the note
  * written once for the poste's `hw_model`. Written by the accounts that hold
  * `procedure:write` and see every poste; a confined account reads only.
  */

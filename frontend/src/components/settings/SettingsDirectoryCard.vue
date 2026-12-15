@@ -16,15 +16,58 @@
     <q-card-section v-else-if="state" class="q-gutter-sm">
       <div data-test="directory-mode">
         {{
-          state.mode === 'relay'
-            ? t('directory.mode.relay', {
+          state.mode === 'off'
+            ? t('directory.mode.off')
+            : t(`directory.mode.${state.mode}`, {
                 minutes: state.sync_minutes,
                 hours: state.stale_hours,
               })
-            : t('directory.mode.off')
         }}
       </div>
-      <template v-if="state.mode === 'relay'">
+      <!-- Mode ldap: where the server reads, how its last attempt went, and
+           « Tester la connexion ». Never the password. -->
+      <div v-if="state.mode === 'ldap' && state.ldap" class="text-caption" data-test="ldap">
+        <div>{{ t('directory.ldap.servers', { urls: state.ldap.urls.join(', ') }) }}</div>
+        <div>{{ t('directory.ldap.account', { dn: state.ldap.bind_dn }) }}</div>
+        <div>{{ t('directory.ldap.base', { dn: state.ldap.base_dn }) }}</div>
+        <div>{{ state.ldap.ca_file ? t('directory.ldap.ca') : t('directory.ldap.systemCa') }}</div>
+        <div v-if="state.ldap.plaintext_allowed" class="text-warn">
+          {{ t('directory.ldap.plaintext') }}
+        </div>
+        <div data-test="ldap-last">
+          {{
+            state.ldap.last_success_at
+              ? t('directory.ldap.lastSuccess', {
+                  date: formatDateTime(state.ldap.last_success_at),
+                  count: state.ldap.objects_read ?? 0,
+                })
+              : t('directory.ldap.never')
+          }}
+        </div>
+        <div v-if="state.ldap.error" class="text-negative" data-test="ldap-error">
+          {{
+            t('directory.ldap.lastError', {
+              date: formatDateTime(state.ldap.last_attempt_at),
+              reason: ldapReason(state.ldap.error),
+            })
+          }}
+        </div>
+        <q-btn
+          v-if="canWrite"
+          class="q-mt-sm"
+          outline
+          no-caps
+          dense
+          color="primary"
+          icon="cable"
+          :label="t('directory.ldap.test')"
+          :loading="testing"
+          data-test="ldap-test"
+          @click="runTest"
+        />
+      </div>
+      <div class="text-caption text-muted" data-test="relays">{{ relaysText }}</div>
+      <template v-if="state.mode !== 'off'">
         <div class="text-caption">
           {{
             t('directory.counts', {
@@ -41,6 +84,14 @@
             class="q-ml-sm"
           >
             {{ t('directory.status.mismatch') }}
+          </router-link>
+          <router-link
+            v-if="state.status_counts.stale"
+            :to="{ name: 'machines', query: { directory_status: 'stale' } }"
+            class="q-ml-sm"
+            data-test="stale-link"
+          >
+            {{ t('directory.staleLink') }}
           </router-link>
         </div>
         <div v-if="!state.domains.length" class="text-muted">{{ t('directory.noDomain') }}</div>
@@ -61,7 +112,7 @@
                     : t('directory.domain.neverRead')
                 }}
               </q-item-label>
-              <q-item-label caption>
+              <q-item-label v-if="state.mode === 'relay'" caption>
                 {{
                   d.readers.length
                     ? t('directory.domain.readers', { names: names(d.readers) })
@@ -129,10 +180,13 @@
             </q-item-section>
           </q-item>
         </q-list>
-        <div v-if="state.readers_waiting.length" class="text-caption">
+        <div v-if="state.mode === 'relay' && state.readers_waiting.length" class="text-caption">
           {{ t('directory.waiting', { names: names(state.readers_waiting) }) }}
         </div>
-        <div v-if="state.domains_without_reader.length" class="text-caption text-warn">
+        <div
+          v-if="state.mode === 'relay' && state.domains_without_reader.length"
+          class="text-caption text-warn"
+        >
           {{ t('directory.withoutReader', { names: state.domains_without_reader.join(', ') }) }}
         </div>
       </template>
@@ -149,6 +203,7 @@ import {
   discardMoves,
   forgetDomain,
   getDirectoryState,
+  testLdap,
   type DirectoryDomain,
   type DirectoryReader,
   type DirectoryState,
@@ -165,6 +220,53 @@ const canWrite = computed(() => auth.can('settings', 'write'));
 const state = ref<DirectoryState | null>(null);
 const loadError = ref<unknown>(null);
 const busy = ref(false);
+const testing = ref(false);
+
+/** The sentence of a failure code (mode ldap); the code itself for one this
+ * console does not know. */
+function ldapReason(code: string): string {
+  const key = `directory.ldap.errors.${code.replace(/^directory\./, '')}`;
+  const text = t(key);
+  return text === key ? code : text;
+}
+
+/** What the wake relays rest on (plan-lecture-annuaire.md §4.2). */
+const relaysText = computed(() => {
+  const s = state.value;
+  if (!s?.wol_relay) return t('directory.relays.off');
+  if (s.mode === 'off') return t('directory.relays.declared');
+  return s.wol_relay_verified_only
+    ? t('directory.relays.verifiedOnly')
+    : t('directory.relays.verified');
+});
+
+async function runTest(): Promise<void> {
+  testing.value = true;
+  try {
+    const r = await testLdap();
+    notify($q, () =>
+      r.ok
+        ? {
+            type: 'positive',
+            message: t('directory.ldap.testOk', {
+              domain: r.domain ?? '—',
+              netbios: r.netbios_name ?? '—',
+            }),
+          }
+        : {
+            type: 'negative',
+            message: t('directory.ldap.testFailed', { reason: ldapReason(r.code ?? 'error') }),
+          },
+    );
+  } catch (e) {
+    notify($q, () => ({
+      type: 'negative',
+      message: apiErrorMessage(e, t('directory.domain.failed')),
+    }));
+  } finally {
+    testing.value = false;
+  }
+}
 
 function names(readers: DirectoryReader[]): string {
   return readers.map((r) => r.hostname ?? r.id).join(', ');

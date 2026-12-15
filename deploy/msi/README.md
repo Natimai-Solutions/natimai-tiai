@@ -1,5 +1,7 @@
 # Installateur MSI de l'agent
 
+*English version: [README.en.md](README.en.md)*
+
 Chaque release publie, à côté des `.exe` nus, un installateur
 `tiai-agent-windows-<arch>.msi` (`amd64` et `arm64`), construit par le job
 `msi` de [release.yml](../../.github/workflows/release.yml) à partir de

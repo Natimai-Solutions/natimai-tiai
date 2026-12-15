@@ -34,8 +34,9 @@ export function apiErrorCode(err: unknown): string | null {
 /**
  * Codes whose detail says what to correct: shown after the label rather than
  * dropped (audit U03). Worded by the console from `details.cause` (plan
- * console bilingue, I2); a server older than that, or a cause the console
- * does not know, gives its French `message` instead.
+ * console bilingue, I2); a server older than that gives its French
+ * `message` instead, a cause the console does not know the server's
+ * technical English one (DEPLOYMENT.md, « Erreurs de l'API »).
  */
 const CAUSE_WORDING: Record<string, (cause: Cause) => string | null> = {
   'package.invalid': invalidText,

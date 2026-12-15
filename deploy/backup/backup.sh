@@ -1,30 +1,29 @@
 #!/bin/sh
-# Sauvegarde quotidienne de la base Tia'i — tourne dans le conteneur
-# `db-backup` (image de `db` plus `age`, cf. Dockerfile ; donc un pg_dump à la
-# bonne version), écrit dans deploy/backups/ sur l'hôte via le montage /backups.
+# Daily backup of the Tia'i database — runs in the `db-backup` container
+# (the `db` image plus `age`, see Dockerfile; hence a pg_dump of the right
+# version), writes to deploy/backups/ on the host through the /backups mount.
 #
-# Cycle : un dump au démarrage (donc juste après chaque `docker compose up`,
-# y compris avant une montée de version), puis un par 24 h. Rétention pilotée
-# par BACKUP_KEEP_DAYS — la purge n'a lieu QUE si le dump du jour a réussi :
-# une base injoignable ne doit jamais faire disparaître les sauvegardes
-# existantes.
+# Cycle: one dump at start-up (so right after every `docker compose up`,
+# including before an upgrade), then one every 24 h. Retention is set by
+# BACKUP_KEEP_DAYS — the purge happens ONLY if today's dump succeeded: an
+# unreachable database must never make the existing backups disappear.
 #
-# Chiffrement optionnel (audit S27) : si BACKUP_ENCRYPT_RECIPIENT porte une ou
-# plusieurs clés publiques age (age1…, séparées par des espaces), chaque dump
-# est chiffré pour elles AVANT d'arriver sur le disque (tiai-….dump.age) ; la
-# clé privée n'est jamais sur le serveur. Vide : dumps en clair, comme avant.
+# Optional encryption (audit S27): if BACKUP_ENCRYPT_RECIPIENT holds one or
+# more age public keys (age1…, separated by spaces), each dump is encrypted
+# for them BEFORE it reaches the disk (tiai-….dump.age); the private key is
+# never on the server. Empty: unencrypted dumps, as before.
 #
-# Pièces jointes du journal (C11) : après chaque dump réussi, les fichiers du
-# volume `attachments` (monté en lecture seule sur /attachments) sont copiés
-# dans attachments/ à côté des dumps — incrémental : un fichier par empreinte
-# SHA-256, immuable, copié une fois puis seulement « touché » à chaque tour
-# (chiffré en <sha>.age comme les dumps si BACKUP_ENCRYPT_RECIPIENT est posé).
-# Une copie que le volume ne contient plus n'est plus touchée, et part après
-# BACKUP_KEEP_DAYS jours : un dump de 14 jours retrouve ses photos. Volume
-# vide : rien de purgé tant que la base référence des pièces jointes (volume
-# perdu, ou base restaurée avant « Remettre les pièces jointes ») ou ne peut
-# pas le dire ; si elle n'en référence aucune (la dernière a été supprimée),
-# purge normale — une photo supprimée ne reste pas indéfiniment dans la copie.
+# Log attachments (C11): after each successful dump, the files of the
+# `attachments` volume (mounted read-only on /attachments) are copied into
+# attachments/ next to the dumps — incremental: one file per SHA-256 hash,
+# immutable, copied once and then only "touched" on each cycle (encrypted
+# as <sha>.age like the dumps if BACKUP_ENCRYPT_RECIPIENT is set). A copy
+# the volume no longer holds is no longer touched, and goes after
+# BACKUP_KEEP_DAYS days: a 14-day-old dump still finds its photos. Empty
+# volume: nothing is purged while the database references attachments (lost
+# volume, or database restored before "Putting the attachments back") or
+# cannot say; if it references none (the last one was deleted), normal
+# purge — a deleted photo does not stay in the copy forever.
 set -eu
 
 : "${POSTGRES_USER:?}"
@@ -32,74 +31,74 @@ set -eu
 : "${POSTGRES_DB:?}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 RECIPIENTS="${BACKUP_ENCRYPT_RECIPIENT:-}"
-# Le montage du compose. Variable pour les tests seulement
-# (backend/tests/test_backup_script.py) : le compose ne la pose pas.
+# The compose mount. A variable for the tests only
+# (backend/tests/test_backup_script.py): the compose file does not set it.
 DIR="${BACKUP_DIR:-/backups}"
-# Le volume des pièces jointes (compose : attachments:/attachments:ro), et leur
-# copie. Variable pour les tests seulement, comme BACKUP_DIR.
+# The attachments volume (compose: attachments:/attachments:ro), and its
+# copy. A variable for the tests only, like BACKUP_DIR.
 ATTACHMENTS="${BACKUP_ATTACHMENTS_DIR:-/attachments}"
 COPY="$DIR/attachments"
 
 export PGPASSWORD="$POSTGRES_PASSWORD"
 
-# Lisibles du seul propriétaire (audit S27) : un dump contient les hachés des
-# mots de passe, les jetons des postes en empreinte, tout le parc. Le dossier
-# lui-même est fermé (créé par Docker, il naît en 755), et les dumps déjà là
-# sont resserrés au passage : écrits avant ce réglage, ou à la main par un
-# `docker compose exec … pg_dump` qui n'héritait pas de cet umask.
+# Readable by the owner only (audit S27): a dump holds the password hashes,
+# the computers' token hashes, the whole fleet. The directory itself is
+# closed (created by Docker, it starts as 755), and dumps already there are
+# tightened on the way: written before this setting, or by hand with a
+# `docker compose exec … pg_dump` that did not inherit this umask.
 umask 077
-# Le chmod échoue là où root du conteneur n'est pas propriétaire du dossier sur
-# l'hôte (Docker en userns-remap ou sans root, NFS en root squash). Dit dans le
-# journal plutôt que tu : DEPLOYMENT.md annonce un dossier en 700, et c'est
-# alors le `chmod 700 backups` fait sur l'hôte qui le ferme. Rien n'est dit si
-# le dossier est déjà en 700.
+# The chmod fails where the container's root does not own the directory on
+# the host (Docker with userns-remap or rootless, NFS with root squash). Said
+# in the log rather than kept quiet: DEPLOYMENT.en.md promises a 700
+# directory, and it is then the `chmod 700 backups` run on the host that
+# closes it. Nothing is said if the directory is already 700.
 if ! chmod 700 "$DIR" 2>/dev/null \
   && [ "$(stat -c %a "$DIR" 2>/dev/null)" != 700 ]; then
-  echo "ATTENTION : $DIR n'a pas pu être fermé (chmod 700 refusé) — sur l'hôte : chmod 700 deploy/backups" >&2
+  echo "WARNING: $DIR could not be closed (chmod 700 refused) — on the host: chmod 700 deploy/backups" >&2
 fi
 chmod 600 "$DIR"/tiai-*.dump "$DIR"/tiai-*.dump.age 2>/dev/null || true
 
-# Chiffrement demandé mais impossible : arrêt, code 1, AVANT tout dump. Jamais
-# de repli en clair (la configuration dit le contraire), et pas de purge : les
-# sauvegardes existantes restent. Le conteneur redémarre en boucle
-# (« Restarting » dans `docker compose ps`) et répète la raison au journal.
+# Encryption requested but impossible: stop, code 1, BEFORE any dump. Never
+# a fallback to cleartext (the configuration says otherwise), and no purge:
+# the existing backups stay. The container restarts in a loop
+# ("Restarting" in `docker compose ps`) and repeats the reason in the log.
 refuse() {
-  echo "ECHEC : $1 — aucun dump écrit, les sauvegardes existantes sont conservées" >&2
+  echo "FAILED: $1 — no dump written, the existing backups are kept" >&2
   exit 1
 }
 AGE_ARGS=""
 if [ -n "$RECIPIENTS" ]; then
-  set -f # pas de développement de chemins sur la valeur, avant contrôle
+  set -f # no pathname expansion on the value, before it is checked
   for r in $RECIPIENTS; do
     case "$r" in
       AGE-SECRET-KEY-*)
-        refuse "BACKUP_ENCRYPT_RECIPIENT contient une clé PRIVÉE age — elle n'a rien à faire sur le serveur : la retirer du .env, n'y mettre que la clé publique (age1…), et tenir la clé privée pour compromise" ;;
-      age1*[!a-z0-9]* | age1) refuse "BACKUP_ENCRYPT_RECIPIENT : « $r » n'est pas une clé publique age (age1…)" ;;
+        refuse "BACKUP_ENCRYPT_RECIPIENT contains an age PRIVATE key — it has no business on the server: remove it from .env, put only the public key (age1…) there, and treat the private key as compromised" ;;
+      age1*[!a-z0-9]* | age1) refuse "BACKUP_ENCRYPT_RECIPIENT: \"$r\" is not an age public key (age1…)" ;;
       age1*) AGE_ARGS="$AGE_ARGS -r $r" ;;
-      *) refuse "BACKUP_ENCRYPT_RECIPIENT : « $r » n'est pas une clé publique age (age1…)" ;;
+      *) refuse "BACKUP_ENCRYPT_RECIPIENT: \"$r\" is not an age public key (age1…)" ;;
     esac
   done
   set +f
   command -v age >/dev/null 2>&1 \
-    || refuse "BACKUP_ENCRYPT_RECIPIENT est posé mais age est introuvable dans le conteneur — reconstruire l'image : docker compose build --pull db-backup && docker compose up -d --force-recreate db-backup"
-  # Une clé à la somme de contrôle fausse passe le contrôle ci-dessus : c'est
-  # age qui la refuse (son message suit au journal).
-  # shellcheck disable=SC2086 # AGE_ARGS : des mots age1[a-z0-9]*, contrôlés
+    || refuse "BACKUP_ENCRYPT_RECIPIENT is set but age cannot be found in the container — rebuild the image: docker compose build --pull db-backup && docker compose up -d --force-recreate db-backup"
+  # A key with a wrong checksum passes the check above: it is age that
+  # refuses it (its message follows in the log).
+  # shellcheck disable=SC2086 # AGE_ARGS: age1[a-z0-9]* words, checked
   printf 'tiai' | age $AGE_ARGS >/dev/null \
-    || refuse "BACKUP_ENCRYPT_RECIPIENT refusé par age"
+    || refuse "BACKUP_ENCRYPT_RECIPIENT refused by age"
 fi
 
-# Écrit le dump dans le fichier $1 : en clair, ou chiffré au fil de l'eau —
-# pg_dump écrit dans un tube, age chiffre, aucun octet en clair ne touche le
-# disque. Réussit seulement si pg_dump ET age ont réussi.
+# Writes the dump to the file $1: in cleartext, or encrypted on the fly —
+# pg_dump writes into a pipe, age encrypts, no cleartext byte touches the
+# disk. Succeeds only if pg_dump AND age succeeded.
 #
-# Le code de sortie d'un tube est celui de sa dernière commande (age), et
-# `pipefail` n'est pas POSIX : celui de pg_dump revient par le descripteur 3,
-# lu par la substitution de commande. Le dump n'est tenu pour bon que si ce
-# code a été lu ET vaut 0 — rien de lu (sous-shell tué) vaut échec. Pas de
-# fichier témoin : celui d'avant notait l'échec dans /tmp, et là où il ne
-# pouvait pas être écrit (conteneur en lecture seule, disque de Docker plein —
-# l'événement même qui coupe le dump), un dump tronqué passait pour bon.
+# The exit code of a pipe is that of its last command (age), and `pipefail`
+# is not POSIX: pg_dump's comes back through descriptor 3, read by the
+# command substitution. The dump is only taken as good if that code was
+# read AND is 0 — nothing read (subshell killed) counts as a failure. No
+# marker file: the previous one recorded the failure in /tmp, and where it
+# could not be written (read-only container, Docker's disk full — the very
+# event that cuts the dump short), a truncated dump passed for a good one.
 dump() {
   if [ -z "$AGE_ARGS" ]; then
     pg_dump -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f "$1"
@@ -117,9 +116,9 @@ dump() {
   [ "$pg_status" = 0 ] && [ "$age_status" = 0 ]
 }
 
-# Le nombre de pièces jointes que la base référence, sur la sortie : échoue
-# (code 1) si elle ne peut pas le dire — injoignable en dix secondes, table
-# absente, réponse qui n'est pas un nombre. psql est dans l'image (celle de db).
+# The number of attachments the database references, on the output: fails
+# (code 1) if it cannot say — unreachable within ten seconds, missing table,
+# an answer that is not a number. psql is in the image (that of db).
 attachment_rows() {
   rows="$(PGCONNECT_TIMEOUT=10 psql -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
     -X -A -t -q -v ON_ERROR_STOP=1 \
@@ -128,18 +127,18 @@ attachment_rows() {
   echo "$rows"
 }
 
-# Copie incrémentale des pièces jointes (C11). Renvoie 1 si un fichier n'a pas
-# pu être copié : la copie n'est alors pas purgée (même règle que les dumps).
-# Volume absent (compose d'avant C11) : une ligne au journal, rien d'autre.
-# Chaque fichier est écrit en <sha>.tmp (ou <sha>.age.tmp) puis renommé : une
-# copie interrompue n'est jamais prise pour un fichier complet.
+# Incremental copy of the attachments (C11). Returns 1 if a file could not
+# be copied: the copy is then not purged (same rule as for the dumps).
+# Missing volume (compose file from before C11): one line in the log, nothing
+# else. Each file is written as <sha>.tmp (or <sha>.age.tmp) then renamed:
+# an interrupted copy is never taken for a complete file.
 copy_attachments() {
   if [ ! -d "$ATTACHMENTS" ]; then
-    echo "pièces jointes : $ATTACHMENTS absent (volume non monté) — non copiées"
+    echo "attachments: $ATTACHMENTS missing (volume not mounted) — not copied"
     return 0
   fi
   if ! mkdir -p "$COPY"; then
-    echo "ECHEC : dossier $COPY impossible à créer — pièces jointes non copiées" >&2
+    echo "FAILED: directory $COPY cannot be created — attachments not copied" >&2
     return 1
   fi
   chmod 700 "$COPY" 2>/dev/null || true
@@ -157,17 +156,17 @@ copy_attachments() {
     if [ -n "$AGE_ARGS" ]; then
       if [ -e "$COPY/$sha.age" ]; then
         touch "$COPY/$sha.age" || failed=1
-        # Une copie en clair restée d'avant le chiffrement : retirée.
+        # A cleartext copy left over from before encryption: removed.
         rm -f "$COPY/$sha" || failed=1
         kept=$((kept + 1))
         continue
       fi
-      # shellcheck disable=SC2086 # AGE_ARGS : des mots age1[a-z0-9]*, contrôlés
+      # shellcheck disable=SC2086 # AGE_ARGS: age1[a-z0-9]* words, checked
       if age $AGE_ARGS -o "$COPY/$sha.age.tmp" "$f" \
         && mv "$COPY/$sha.age.tmp" "$COPY/$sha.age"; then
         chmod 600 "$COPY/$sha.age" 2>/dev/null || true
-        # Passage au chiffrement : la copie en clair part une fois la copie
-        # chiffrée écrite, pas avant.
+        # Switch to encryption: the cleartext copy goes once the encrypted
+        # copy is written, not before.
         rm -f "$COPY/$sha" || failed=1
         copied=$((copied + 1))
       else
@@ -195,90 +194,89 @@ copy_attachments() {
     fi
   done
   if [ "$failed" != 0 ]; then
-    echo "ECHEC de la copie des pièces jointes ($copied copiée(s)) — copie non purgée" >&2
+    echo "FAILED: attachment copy ($copied copied) — copy not purged" >&2
     return 1
   fi
-  # Volume vide : la base dit si c'est normal. Elle référence encore des
-  # pièces jointes (volume perdu, base restaurée avant « Remettre les pièces
-  # jointes ») : pas de purge, la copie est tout ce qui reste des fichiers.
-  # Elle ne peut pas répondre (table pas encore créée par les migrations,
-  # base injoignable) : pas de purge non plus, au tour suivant de trancher.
-  # Elle n'en référence aucune (la dernière a été supprimée) : purge
-  # normale, sans quoi les copies des photos supprimées — données
-  # personnelles, EXIF compris — resteraient indéfiniment. Sur un serveur
-  # reconstruit, la copie hors site se dépose donc à côté, dans un dossier
-  # que ce script ne purge jamais (DEPLOYMENT.md) : la base neuve n'en
-  # référence aucune.
+  # Empty volume: the database says whether that is normal. It still
+  # references attachments (lost volume, database restored before "Putting
+  # the attachments back"): no purge, the copy is all that is left of the
+  # files. It cannot answer (table not yet created by the migrations,
+  # database unreachable): no purge either, the next cycle decides.
+  # It references none (the last one was deleted): normal purge, otherwise
+  # the copies of deleted photos — personal data, EXIF included — would stay
+  # forever. On a rebuilt server, the off-site copy is therefore put next to
+  # it, in a directory this script never purges (DEPLOYMENT.en.md): the new
+  # database references none.
   if [ "$seen" -eq 0 ]; then
     if ! refs="$(attachment_rows)"; then
-      echo "pièces jointes : volume vide et base muette (table absente ou injoignable) — copie non purgée"
+      echo "attachments: empty volume and database silent (missing table or unreachable) — copy not purged"
       return 0
     fi
     if [ "$refs" -gt 0 ]; then
-      echo "pièces jointes : volume vide, $refs référencée(s) en base — copie conservée, non purgée"
+      echo "attachments: empty volume, $refs referenced in the database — copy kept, not purged"
       return 0
     fi
   fi
-  # Ce que le volume ne contient plus n'est plus touché : parti après
-  # KEEP_DAYS jours. Les .tmp d'une copie interrompue aussi.
+  # What the volume no longer holds is no longer touched: gone after
+  # KEEP_DAYS days. So are the .tmp files of an interrupted copy.
   find "$COPY" -maxdepth 1 -type f -mtime +"$KEEP_DAYS" -exec rm -- {} + \
-    || echo "ATTENTION : purge des pièces jointes de plus de $KEEP_DAYS jours incomplète" >&2
-  echo "pièces jointes : $copied copiée(s), $kept déjà présente(s)"
+    || echo "WARNING: incomplete purge of attachments older than $KEEP_DAYS days" >&2
+  echo "attachments: $copied copied, $kept already present"
   return 0
 }
 
 if [ -n "$AGE_ARGS" ]; then
   ext=dump.age
-  how=", chiffrée"
+  how=", encrypted"
 else
   ext=dump
   how=""
 fi
 
 while :; do
-  # Un .partial restant vient d'un dump interrompu (conteneur arrêté en cours
-  # d'écriture) : jamais une sauvegarde valide. Retiré, plutôt que laissé
-  # lisible et jamais purgé — mais seulement au-delà d'une heure sans
-  # écriture : plus récent, ce peut être le dump en cours d'une autre instance
-  # qui partage le dossier. `|| true` : un dossier en lecture seule ne doit
-  # pas arrêter le script (set -e), donc relancer le conteneur en boucle.
-  # `-exec rm`, pas `-delete` : une option que busybox find n'a pas dans
-  # toutes ses compilations (celle d'Ubuntu, par exemple).
+  # A leftover .partial comes from an interrupted dump (container stopped
+  # while writing): never a valid backup. Removed, rather than left readable
+  # and never purged — but only after an hour without writes: more recent,
+  # it may be the dump in progress of another instance sharing the
+  # directory. `|| true`: a read-only directory must not stop the script
+  # (set -e), and so restart the container in a loop.
+  # `-exec rm`, not `-delete`: an option busybox find does not have in all
+  # its builds (Ubuntu's, for example).
   find "$DIR" -maxdepth 1 -type f -name '.tiai-*.partial' -mmin +60 \
     -exec rm -- {} + 2>/dev/null || true
 
   stamp="$(date -u +%Y%m%d-%H%M%S)"
   tmp="$DIR/.tiai-${stamp}.${ext}.partial"
   out="$DIR/tiai-${stamp}.${ext}"
-  # Format custom (-Fc) : compressé, et pg_restore sait en extraire une table
-  # seule si besoin. Écrit d'abord en .partial puis renommé : un dump
-  # interrompu ne peut jamais être pris pour une sauvegarde valide.
+  # Custom format (-Fc): compressed, and pg_restore can extract a single
+  # table from it if needed. Written as .partial first then renamed: an
+  # interrupted dump can never be taken for a valid backup.
   if dump "$tmp"; then
     mv "$tmp" "$out"
-    # Une purge qui échoue (fichier non supprimable) est signalée sans arrêter
-    # le script : sous set -e, le conteneur redémarrerait en boucle, avec un
-    # dump de plus à chaque tour.
-    # Seuls les dumps de ce script, à leur nom exact
-    # (tiai-AAAAMMJJ-HHMMSS.dump, ou .dump.age chiffré) et à la racine du
-    # dossier : un dump manuel (tiai-avant-operation.dump, cf. DEPLOYMENT.md)
-    # ou rangé dans un sous-dossier n'est jamais purgé. Les deux formes, quel
-    # que soit le réglage du jour : les dumps en clair d'avant le chiffrement
-    # partent à leur échéance. Un `find` par forme : pas de \( -o \).
+    # A purge that fails (file cannot be deleted) is reported without
+    # stopping the script: under set -e, the container would restart in a
+    # loop, with one more dump on each cycle.
+    # Only this script's dumps, by their exact name
+    # (tiai-YYYYMMDD-HHMMSS.dump, or .dump.age when encrypted) and at the root
+    # of the directory: a manual dump (tiai-avant-operation.dump, see
+    # DEPLOYMENT.en.md) or one filed in a subdirectory is never purged. Both
+    # forms, whatever today's setting: the cleartext dumps from before
+    # encryption go when they expire. One `find` per form: no \( -o \).
     for daily in dump dump.age; do
       find "$DIR" -maxdepth 1 -type f \
         -name "tiai-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].$daily" \
         -mtime +"$KEEP_DAYS" -exec rm -- {} + \
-        || echo "ATTENTION : purge des dumps de plus de $KEEP_DAYS jours incomplète" >&2
+        || echo "WARNING: incomplete purge of dumps older than $KEEP_DAYS days" >&2
     done
-    # Après un dump réussi seulement. Un échec est dit au journal, sans
-    # arrêter le script : le conteneur redémarrerait en boucle, avec un dump
-    # de plus à chaque tour.
+    # After a successful dump only. A failure is reported in the log, without
+    # stopping the script: the container would restart in a loop, with one
+    # more dump on each cycle.
     copy_attachments || true
-    # En dernier : la ligne qui clôt le tour (les tests l'attendent).
-    echo "sauvegarde OK : $(basename "$out") ($(du -h "$out" | cut -f1)$how)"
+    # Last: the line that closes the cycle (the tests wait for it).
+    echo "backup OK: $(basename "$out") ($(du -h "$out" | cut -f1)$how)"
   else
     rm -f "$tmp"
-    echo "ECHEC de la sauvegarde $stamp — les dumps existants sont conservés" >&2
+    echo "FAILED: backup $stamp — the existing dumps are kept" >&2
   fi
   sleep 86400
 done

@@ -145,7 +145,12 @@ def _invalid() -> list[dict[str, Any]]:
             {
                 "kind": "invalid",
                 "cause": details["cause"],
-                "message": caught.value.message,
+                "message": (
+                    f"Fichier à lancer « {details['name']} » refusé : "
+                    f"{details['reason']}"
+                    if details["cause"]["code"] == "run_file_refused"
+                    else details["reason"]
+                ),
             }
         )
     return out
