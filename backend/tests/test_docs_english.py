@@ -36,14 +36,19 @@ def _headings(text: str) -> list[int]:
     return levels
 
 
+def _links(text: str, line: str) -> bool:
+    return f"*{line}*" in text or f"_{line}_" in text
+
+
 @pytest.mark.parametrize("french", GUIDES)
 def test_each_guide_has_its_english_version(french):
     fr_path = ROOT / french
     en_path = fr_path.with_suffix(".en.md")
     assert en_path.exists(), f"{en_path.name} missing beside {french}"
     fr, en = fr_path.read_text("utf-8"), en_path.read_text("utf-8")
-    assert f"*English version: [{en_path.name}]({en_path.name})*" in fr
-    assert f"*Version française : [{fr_path.name}]({fr_path.name})*" in en
+    # Either italic marker: Prettier writes ``_…_`` in frontend/.
+    assert _links(fr, f"English version: [{en_path.name}]({en_path.name})")
+    assert _links(en, f"Version française : [{fr_path.name}]({fr_path.name})")
     assert _headings(fr) == _headings(en), (
         f"{french} and {en_path.name} no longer have the same headings"
     )
