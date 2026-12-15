@@ -1,6 +1,6 @@
 # Tia'i — Frontend (console)
 
-*Version française : [README.md](README.md)*
+_Version française : [README.md](README.md)_
 
 Standalone Quasar / Vue 3 SPA (TypeScript). Serves the supervision console.
 

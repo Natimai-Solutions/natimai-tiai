@@ -122,7 +122,10 @@ _CODES = {NUL_REFUSED: "nul_refused", TOO_NESTED: "too_nested"}
 # The envelope's ``message``: a technical English fallback, like every other
 # (DEPLOYMENT.md, « Erreurs de l'API »). The French text stays in the
 # refusal's ``msg``, where it always was.
-_ENGLISH = {NUL_REFUSED: "NUL character refused", TOO_NESTED: "JSON body nested too deep"}
+_ENGLISH = {
+    NUL_REFUSED: "NUL character refused",
+    TOO_NESTED: "JSON body nested too deep",
+}
 
 
 def _raw_refusal(code: str, message: str) -> dict[str, Any]:

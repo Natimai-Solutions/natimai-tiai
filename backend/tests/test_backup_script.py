@@ -589,7 +589,9 @@ def test_an_empty_volume_the_database_still_needs_purges_no_copy(
     run = run_script(shell, tmp_path, backups, attachments=empty, db_rows=rows)
     assert "backup OK" in run.stdout, run.stderr
     said = (
-        "empty volume, 2 referenced" if rows == "2" else "empty volume and database silent"
+        "empty volume, 2 referenced"
+        if rows == "2"
+        else "empty volume and database silent"
     )
     assert said in run.stdout, run.stdout
     assert run.copies() == OLD_COPIES

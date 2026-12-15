@@ -1,6 +1,6 @@
 # Tia'i — Frontend (console)
 
-*English version: [README.en.md](README.en.md)*
+_English version: [README.en.md](README.en.md)_
 
 SPA Quasar / Vue 3 autonome (TypeScript). Sert la console de supervision.
 
