@@ -635,6 +635,41 @@ agent antérieur au champ laisse la valeur mémorisée intacte. Dans le registre
 c'est la présence de la valeur qui compte : une `Location` vide l'emporte sur le
 YAML et retire l'emplacement.
 
+## Conformité
+
+L'inventaire quotidien porte trois relevés pour les contrôles de conformité du
+serveur (C5). Rien de nouveau dans le heartbeat, et l'empreinte d'inventaire
+couvre ces listes, triées : un changement suffit à renvoyer l'inventaire.
+
+| Relevé | Réglage | Lecture |
+|---|---|---|
+| Pare-feu | toujours | état effectif des profils domaine, privé et public, lu dans le registre ; la valeur de GPO l'emporte sur la valeur locale |
+| Administrateurs locaux | `report_local_admins` (YAML) ou `ReportLocalAdmins` (registre, `REG_DWORD`), **désactivé si absent** | membres du groupe S-1-5-32-544 (`DOMAINE\nom` et SID), par `NetLocalGroupGetMembers`. Ce sont des noms de comptes : à arbitrer avec le DPO |
+| Paquets winget | `report_winget_packages` (YAML) ou `ReportWingetPackages` (registre, `REG_DWORD`), **désactivé si absent** | `winget list --source winget` lancé en SYSTEM, coupé à 3 minutes : identifiant, nom, version installée et version disponible |
+
+Contrairement à `ReportSoftware`, ces deux réglages sont désactivés quand la
+valeur est absente. Présente dans le registre, elle s'applique dans les deux
+sens : `1` active, `0` coupe ce que le YAML aurait activé. Le MSI les pose avec
+`REPORTLOCALADMINS` et `REPORTWINGETPACKAGES`.
+
+## Lecture de l'annuaire
+
+Commande `directory_read` : seul le serveur la met en file, et seulement pour
+un poste que la console a désigné lecteur d'annuaire (`DIRECTORY_VERIFY=relay`,
+`DEPLOYMENT.md` § « Organisation du parc »). L'agent lit en ADSI/LDAP, avec le
+compte machine et en lecture seule :
+
+- l'identité du domaine : nom DNS, nom NetBIOS, SID ;
+- les objets ordinateurs demandés : GUID, `sAMAccountName`, `dNSHostName`, DN,
+  `location`, désactivé ou non ;
+- les sous-réseaux AD et leur site.
+
+Les noms demandés sont filtrés (au plus 10 000, par lots de 200) et passent
+par l'entrée standard, pas par la ligne de commande. La lecture est coupée à
+5 minutes, puis postée sur `POST /api/v1/agent/directory/{id}` ; une lecture
+sans identité de domaine est refusée. Un agent antérieur à la v1.3.0 répond
+« type de commande non pris en charge » : désigner un lecteur à jour.
+
 ## Proxy
 
 `proxy_url` (YAML) ou `ProxyURL` (registre, `REG_SZ`) : comment l'agent joint
