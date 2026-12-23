@@ -369,8 +369,8 @@ def environment_overview(env: Settings = settings) -> list[EnvGroup]:
                 _item(
                     env,
                     "HARDWARE_AGING_YEARS",
-                    "Âge du poste (date d’achat, à défaut date du BIOS) à partir duquel il "
-                    "est compté à "
+                    "Âge du poste (date de mise en service, à défaut date d’achat, à "
+                    "défaut âge estimé) à partir duquel il est compté à "
                     "renouveler — valeur initiale : le réglage enregistré ci-dessus prend le dessus",
                 ),
                 _item(

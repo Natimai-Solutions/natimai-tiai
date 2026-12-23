@@ -93,6 +93,10 @@ class Asset(SQLModel, table=True):
     inventory_number: str | None = Field(default=None, max_length=100)
     status: str = Field(default=AssetStatus.IN_SERVICE, max_length=20)
     purchase_date: date | None = None
+    # When it was put to use, which is what its age counts from: a poste
+    # bought in June and unboxed in September, or one handed down from
+    # another site, has a purchase date that says little about it.
+    commissioning_date: date | None = None
     supplier: str | None = Field(default=None, max_length=200)
     order_reference: str | None = Field(default=None, max_length=200)
     warranty_end: date | None = None

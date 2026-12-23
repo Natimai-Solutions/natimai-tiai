@@ -149,6 +149,7 @@ const FIELD_LABELS: Record<string, string> = {
   inventory_number: 'assets.form.inventory',
   status: 'assets.form.status',
   purchase_date: 'assets.form.purchaseDate',
+  commissioning_date: 'assets.form.commissioningDate',
   supplier: 'assets.form.supplier',
   order_reference: 'assets.form.orderReference',
   warranty_end: 'assets.form.warrantyEnd',
@@ -159,7 +160,9 @@ const FIELD_LABELS: Record<string, string> = {
 function changeValue(field: string, value: string | null): string {
   if (value === null) return '—';
   if (field === 'status') return assetStatusLabel(value);
-  if (field === 'purchase_date' || field === 'warranty_end') return formatDate(value);
+  if (field === 'purchase_date' || field === 'commissioning_date' || field === 'warranty_end') {
+    return formatDate(value);
+  }
   if (field === 'purchase_price') {
     const amount = Number(value);
     return Number.isFinite(amount)

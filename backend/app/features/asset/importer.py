@@ -66,6 +66,15 @@ for _field, _names in {
     ],
     "status": ["status", "statut", "etat", "statutdelactif", "assetstatus"],
     "purchase_date": ["purchasedate", "dateachat", "datedachat", "achat"],
+    "commissioning_date": [
+        "commissioningdate",
+        "commissioned",
+        "inservicedate",
+        "inservicesince",
+        "datemiseenservice",
+        "datedemiseenservice",
+        "miseenservice",
+    ],
     "supplier": ["supplier", "vendor", "fournisseur"],
     "order_reference": [
         "orderreference",
@@ -324,7 +333,7 @@ def parse(filename: str, content: bytes) -> list[ImportRow]:
             if name == "serial" or _blank(value):
                 continue
             try:
-                if name in ("purchase_date", "warranty_end"):
+                if name in ("purchase_date", "commissioning_date", "warranty_end"):
                     row.values[name] = _date(value)
                 elif name == "purchase_price":
                     row.values[name] = _price(value)

@@ -92,13 +92,15 @@ gère naturellement les postes éteints.
   e-mail sur le moment. Règles, seuils et liste des logiciels interdits se
   règlent dans les Paramètres.
 - **Actifs** — ce que le poste ne sait pas de lui-même : n° d'inventaire,
-  date d'achat, fournisseur, fin de garantie, prix, statut (en stock, en
+  date d'achat, date de mise en service, fournisseur, fin de garantie, prix, statut (en stock, en
   service, en réparation, prêté, réformé) et prêts. Saisis sur la fiche, ou
   **importés** d'un CSV ou d'un classeur Excel rapproché sur les numéros de
   série, avec un aperçu avant écriture. Le matériel sans agent —
   vidéoprojecteurs, imprimantes, écrans — a sa place dans les salles. Des
   **étiquettes QR** s'impriment par lot ou par salle ; scannées, elles ouvrent
-  la fiche du poste ou du matériel. L'âge du parc se compte depuis la date d'achat, un poste réformé sort
+  la fiche du poste ou du matériel. L'âge du parc se compte depuis la date de mise en service, à défaut
+  la date d'achat, à défaut une estimation lue sur le poste (au plus tôt : date
+  du BIOS, installation de Windows, premier contact) ; un poste réformé sort
   des compteurs et des alertes, et la fiche dit si le matériel peut passer à
   **Windows 11**. Droit à part (`asset`), pour que le prix d'achat ne soit pas
   lu de tous.

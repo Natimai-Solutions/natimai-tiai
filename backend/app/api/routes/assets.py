@@ -86,6 +86,7 @@ class AssetFields(BaseModel):
     inventory_number: str | None = Field(default=None, max_length=100)
     status: AssetStatus | None = None
     purchase_date: date | None = None
+    commissioning_date: date | None = None
     supplier: str | None = Field(default=None, max_length=200)
     order_reference: str | None = Field(default=None, max_length=200)
     warranty_end: date | None = None
@@ -147,6 +148,7 @@ class AssetOut(BaseModel):
     inventory_number: str | None
     status: str
     purchase_date: date | None
+    commissioning_date: date | None = None
     supplier: str | None
     order_reference: str | None
     warranty_end: date | None
@@ -209,6 +211,7 @@ async def _out(session: SessionDep, rows: list[Asset]) -> list[AssetOut]:
                 inventory_number=a.inventory_number,
                 status=a.status,
                 purchase_date=a.purchase_date,
+                commissioning_date=a.commissioning_date,
                 supplier=a.supplier,
                 order_reference=a.order_reference,
                 warranty_end=a.warranty_end,

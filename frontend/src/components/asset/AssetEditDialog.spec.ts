@@ -83,6 +83,7 @@ describe('AssetEditDialog', () => {
     await pick('Statut', 'in_service');
     await type('Prix d’achat', '749,90');
     await type('N° d’inventaire', '  INV-1 ');
+    await type('Date de mise en service', '2021-09-06');
     await submit();
     expect(putMachineAsset).toHaveBeenCalledWith('m-1', expect.any(Object));
     const body = sent(putMachineAsset);
@@ -92,6 +93,8 @@ describe('AssetEditDialog', () => {
       loan_due: null,
       purchase_price: '749.90',
       inventory_number: 'INV-1',
+      commissioning_date: '2021-09-06',
+      purchase_date: null,
       supplier: null,
     });
     for (const key of ['name', 'kind', 'room_id', 'manufacturer', 'model', 'serial_number'])

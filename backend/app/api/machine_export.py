@@ -597,6 +597,13 @@ COLUMNS: Sequence[ExportColumn] = (
         "asset_purchase_date", "Date d'achat", "asset", "date", _asset("purchase_date")
     ),
     ExportColumn(
+        "asset_commissioning_date",
+        "Date de mise en service",
+        "asset",
+        "date",
+        _asset("commissioning_date"),
+    ),
+    ExportColumn(
         "asset_warranty_end",
         "Fin de garantie",
         "asset",
@@ -830,6 +837,7 @@ COLUMN_LABELS_EN: dict[str, str] = {
     "asset_inventory_number": "Inventory no.",
     "asset_status": "Asset status",
     "asset_purchase_date": "Purchase date",
+    "asset_commissioning_date": "In service since",
     "asset_warranty_end": "Warranty end",
     "asset_supplier": "Supplier",
     "hostname": "Name",

@@ -44,6 +44,8 @@ export interface Asset {
   inventory_number: string | null;
   status: string;
   purchase_date: string | null;
+  /** When it was put in service: what its age counts from. Absent from an older server. */
+  commissioning_date?: string | null;
   supplier: string | null;
   order_reference: string | null;
   warranty_end: string | null;
@@ -84,6 +86,7 @@ export interface AssetPayload {
   inventory_number?: string | null;
   status?: AssetStatus;
   purchase_date?: string | null;
+  commissioning_date?: string | null;
   supplier?: string | null;
   order_reference?: string | null;
   warranty_end?: string | null;

@@ -259,6 +259,8 @@ export interface Windows11Readiness {
 }
 
 export interface MachineDetail extends Machine {
+  /** Null when the poste carries no date at all; absent from an older server. */
+  hardware_age?: HardwareAge | null;
   /** Absent from an older server. */
   windows11?: Windows11Readiness | null;
   /** C5: the compliance checks, live, and the readings behind the new ones. */
@@ -390,6 +392,20 @@ export interface MachineDetail extends Machine {
    * "0.4.1" into "behind 0.5.0" (see utils/agentVersion).
    */
   agent_latest_version: string | null;
+}
+
+/** What a poste's age was read from: a person's entry on the asset, else an estimate. */
+export type HardwareAgeSource = 'commissioning' | 'purchase' | 'bios' | 'os_install' | 'first_seen';
+
+/**
+ * The date a poste's age counts from — the one the « Matériel à renouveler »
+ * filter reads. `estimated` when no one wrote a date on the asset: the
+ * earliest day the poste is known to have existed at.
+ */
+export interface HardwareAge {
+  reference_date: string;
+  source: HardwareAgeSource;
+  estimated: boolean;
 }
 
 export interface MachineList {

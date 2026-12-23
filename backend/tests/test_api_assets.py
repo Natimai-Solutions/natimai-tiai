@@ -358,6 +358,93 @@ async def test_age_counts_from_the_purchase_date(client, db_session):
     assert sorted(m["hostname"] for m in resp.json()["items"]) == ["BOUGHT", "OLD-BIOS"]
 
 
+async def test_age_counts_from_the_commissioning_date_first(client, db_session):
+    from app.features.asset.models import Asset
+
+    headers, _ = await _admin(client, db_session)
+    # Bought long ago, put in service last year: not to renew. And the
+    # reverse — handed down, in service since 2015 under a recent invoice.
+    stored = await machine(db_session, "STORED", bios_date=date(2015, 1, 1))
+    handed = await machine(db_session, "HANDED", bios_date=TODAY)
+    recent = TODAY - timedelta(days=365)
+    db_session.add(
+        Asset(
+            machine_id=stored.id,
+            purchase_date=date(2015, 6, 1),
+            commissioning_date=recent,
+        )
+    )
+    db_session.add(
+        Asset(
+            machine_id=handed.id,
+            purchase_date=recent,
+            commissioning_date=date(2015, 9, 1),
+        )
+    )
+    await db_session.commit()
+    resp = await client.get(
+        "/api/v1/machines", headers=headers, params={"hardware_aging": "true"}
+    )
+    assert [m["hostname"] for m in resp.json()["items"]] == ["HANDED"]
+
+    detail = await client.get(f"/api/v1/machines/{stored.id}", headers=headers)
+    assert detail.json()["hardware_age"] == {
+        "reference_date": recent.isoformat(),
+        "source": "commissioning",
+        "estimated": False,
+    }
+
+
+async def test_age_is_estimated_from_the_earliest_date_the_poste_knows(
+    client, db_session
+):
+    headers, _ = await _admin(client, db_session)
+    old = datetime(2014, 5, 2, tzinfo=UTC)
+    # A firmware update moved the BIOS date; Windows was installed long before.
+    flashed = await machine(db_session, "FLASHED", bios_date=TODAY, os_install_date=old)
+    # Reinstalled yesterday on a BIOS of 2013.
+    reinstalled = await machine(
+        db_session,
+        "REINSTALLED",
+        bios_date=date(2013, 3, 1),
+        os_install_date=datetime.now(UTC) - timedelta(days=1),
+    )
+    # Nothing but the day the console first saw it.
+    enrolled = await machine(db_session, "ENROLLED", first_seen=old)
+    # A clock that was never set is not an age.
+    unset = await machine(
+        db_session,
+        "UNSET",
+        bios_date=date(1980, 1, 1),
+        os_install_date=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+    resp = await client.get(
+        "/api/v1/machines", headers=headers, params={"hardware_aging": "true"}
+    )
+    assert sorted(m["hostname"] for m in resp.json()["items"]) == [
+        "ENROLLED",
+        "FLASHED",
+        "REINSTALLED",
+    ]
+
+    async def age(m):
+        body = (await client.get(f"/api/v1/machines/{m.id}", headers=headers)).json()
+        return body["hardware_age"]
+
+    assert await age(flashed) == {
+        "reference_date": "2014-05-02",
+        "source": "os_install",
+        "estimated": True,
+    }
+    assert (await age(reinstalled))["source"] == "bios"
+    assert (await age(enrolled))["source"] == "first_seen"
+    assert await age(unset) == {
+        "reference_date": TODAY.isoformat(),
+        "source": "first_seen",
+        "estimated": True,
+    }
+
+
 async def test_windows_11_readiness(client, db_session):
     headers, _ = await _admin(client, db_session)
     seen = datetime.now(UTC)

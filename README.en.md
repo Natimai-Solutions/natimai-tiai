@@ -89,14 +89,16 @@ and naturally handles computers that are switched off.
   on the spot. Rules, thresholds and the list of forbidden software are set in
   Settings.
 - **Assets** — what the computer does not know about itself: inventory number,
-  purchase date, supplier, end of warranty, price, status (in stock, in
+  purchase date, in-service date, supplier, end of warranty, price, status (in stock, in
   service, in repair, on loan, retired) and loans. Entered on the page, or
   **imported** from a CSV file or an Excel workbook matched on serial numbers,
   with a preview before writing. Equipment without an agent — video
   projectors, printers, screens — has its place in the rooms. **QR labels**
   are printed in batches or per room; when scanned, they open the page of the
   computer or of the equipment. The age of the fleet is counted from the
-  purchase date, a retired computer leaves the counters and the alerts, and the
+  in-service date, failing that the purchase date, failing that an estimate
+  read off the computer (the earliest of: BIOS date, Windows installation,
+  first contact); a retired computer leaves the counters and the alerts, and the
   page says whether the hardware can move to **Windows 11**. A separate
   permission (`asset`), so that the purchase price is not readable by everyone.
 - **Reports** — a computer's QR label opens, for whoever scans it without an

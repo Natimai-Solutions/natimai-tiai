@@ -96,6 +96,16 @@
             dense
           />
           <q-input
+            v-model="form.commissioning_date"
+            class="col-12 col-sm-4"
+            type="date"
+            stack-label
+            :label="t('assets.form.commissioningDate')"
+            :hint="t('assets.form.commissioningHint')"
+            outlined
+            dense
+          />
+          <q-input
             v-model="form.warranty_end"
             class="col-12 col-sm-4"
             type="date"
@@ -116,7 +126,7 @@
           />
           <q-input
             v-model="form.supplier"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :label="t('assets.form.supplier')"
             outlined
             dense
@@ -124,7 +134,7 @@
           />
           <q-input
             v-model="form.order_reference"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :label="t('assets.form.orderReference')"
             outlined
             dense
@@ -249,6 +259,7 @@ const empty = () => ({
   inventory_number: '',
   status: 'in_service' as AssetStatus,
   purchase_date: '',
+  commissioning_date: '',
   warranty_end: '',
   purchase_price: '',
   supplier: '',
@@ -294,6 +305,7 @@ watch(
       form.inventory_number = a.inventory_number ?? '';
       form.status = a.status as AssetStatus;
       form.purchase_date = a.purchase_date ?? '';
+      form.commissioning_date = a.commissioning_date ?? '';
       form.warranty_end = a.warranty_end ?? '';
       form.purchase_price = a.purchase_price ?? '';
       form.supplier = a.supplier ?? '';
@@ -330,6 +342,7 @@ function payload(): AssetPayload {
     inventory_number: orNull(form.inventory_number),
     status: form.status,
     purchase_date: orNull(form.purchase_date),
+    commissioning_date: orNull(form.commissioning_date),
     warranty_end: orNull(form.warranty_end),
     purchase_price: orNull(normalisedPrice(form.purchase_price ?? '')),
     supplier: orNull(form.supplier),

@@ -73,6 +73,8 @@ const fr = {
     inventory: 'N° d’inventaire',
     status: 'Statut',
     purchaseDate: 'Date d’achat',
+    commissioningDate: 'Date de mise en service',
+    commissioningHint: 'L’âge du matériel compte à partir de cette date',
     supplier: 'Fournisseur',
     orderReference: 'Référence de commande',
     warrantyEnd: 'Fin de garantie',
@@ -161,6 +163,7 @@ const fr = {
     error: {
       serial: 'n° de série manquant',
       purchase_date: 'date d’achat illisible',
+      commissioning_date: 'date de mise en service illisible',
       warranty_end: 'fin de garantie illisible',
       purchase_price: 'prix illisible',
       status: 'statut inconnu',
@@ -267,6 +270,8 @@ const en: Translation<typeof fr> = {
     inventory: 'Inventory no.',
     status: 'Status',
     purchaseDate: 'Purchase date',
+    commissioningDate: 'In service since',
+    commissioningHint: 'The hardware’s age counts from this date',
     supplier: 'Supplier',
     orderReference: 'Order reference',
     warrantyEnd: 'Warranty end',
@@ -355,6 +360,7 @@ const en: Translation<typeof fr> = {
     error: {
       serial: 'serial number missing',
       purchase_date: 'unreadable purchase date',
+      commissioning_date: 'unreadable in-service date',
       warranty_end: 'unreadable warranty end',
       purchase_price: 'unreadable price',
       status: 'unknown status',

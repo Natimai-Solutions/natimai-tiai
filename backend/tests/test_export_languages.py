@@ -42,7 +42,8 @@ ALL_FR = (
     "Fréquence (MHz);Processeurs;RAM (Gio);RAM (Mio);Barrettes utilisées;"
     "Emplacements mémoire;Disque système (Mio);Libre (Mio);Libre (%);"
     "Windows installé le;Dernier démarrage;Inventaire du;"
-    "N° d'inventaire;Statut de l'actif;Date d'achat;Fin de garantie;Fournisseur"
+    "N° d'inventaire;Statut de l'actif;Date d'achat;"
+    "Date de mise en service;Fin de garantie;Fournisseur"
 )
 ALL_EN = (
     "Name;Domain;Location;Building;Room;Location mismatch;Check requested;"
@@ -59,7 +60,8 @@ ALL_EN = (
     "Frequency (MHz);Processors;RAM (GiB);RAM (MiB);Memory sticks used;"
     "Memory slots;System disk (MiB);Free (MiB);Free (%);Windows installed on;"
     "Last boot;Inventory date;"
-    "Inventory no.;Asset status;Purchase date;Warranty end;Supplier"
+    "Inventory no.;Asset status;Purchase date;"
+    "In service since;Warranty end;Supplier"
 )
 
 

@@ -121,6 +121,7 @@ const rows = computed(() => {
   return [
     { label: t('assets.form.inventory'), value: a.inventory_number ?? '—' },
     { label: t('assets.form.purchaseDate'), value: formatDate(a.purchase_date) },
+    { label: t('assets.form.commissioningDate'), value: formatDate(a.commissioning_date) },
     {
       label: t('assets.form.warrantyEnd'),
       value:
