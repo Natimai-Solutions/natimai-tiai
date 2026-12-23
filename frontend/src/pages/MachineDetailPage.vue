@@ -470,6 +470,11 @@
             <MachineNetworkCard :machine="machine" />
             <MachineUsageCard :machine="machine" />
             <MachineAssetCard v-if="auth.can('asset', 'read')" :machine-id="machine.id" />
+            <MachinePeripheralsCard
+              v-if="auth.can('asset', 'read')"
+              :machine-id="machine.id"
+              :hostname="machine.hostname"
+            />
             <MachineDirectoryCard :machine="machine" @changed="load" />
           </div>
         </q-tab-panel>
@@ -582,6 +587,7 @@ import { notifyTasksChanged } from 'src/composables/useTasksBadge';
 import CommandOutputDialog from 'src/components/machine/CommandOutputDialog.vue';
 import MachineAlertsCard from 'src/components/machine/MachineAlertsCard.vue';
 import MachineAssetCard from 'src/components/machine/MachineAssetCard.vue';
+import MachinePeripheralsCard from 'src/components/machine/MachinePeripheralsCard.vue';
 import MachineWindows11Card from 'src/components/machine/MachineWindows11Card.vue';
 import MachineComplianceCard from 'src/components/machine/MachineComplianceCard.vue';
 import MachineDirectoryCard from 'src/components/machine/MachineDirectoryCard.vue';

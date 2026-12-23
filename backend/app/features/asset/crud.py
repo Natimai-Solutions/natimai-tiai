@@ -11,7 +11,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import col, exists, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.features.asset.models import Asset, AssetStatus
+from app.features.asset.models import Asset, AssetKind, AssetStatus
 from app.features.base import utcnow
 from app.features.machine.models import Machine
 
@@ -171,6 +171,7 @@ def aging_clause(now: datetime, years: int) -> ColumnElement[bool]:
 # What a duplicate's asset can fill in on the kept record's, field by field.
 _PURCHASE_FIELDS = (
     "inventory_number",
+    "condition",
     "purchase_date",
     "commissioning_date",
     "supplier",
@@ -228,6 +229,12 @@ async def move_to(
     inventory number out of their reach. A label printed from the
     duplicate's token stops resolving: the kept one's is to be printed. The
     route records what the dropped asset held (``dropped_asset_details``)."""
+    # Its peripherals follow too: they were plugged into one machine all along.
+    await session.exec(
+        update(Asset)
+        .where(col(Asset.host_machine_id) == source_id)
+        .values(host_machine_id=target_id)
+    )
     target = await for_machine(session, target_id)
     source = await for_machine(session, source_id)
     if target is not None and source is not None:
@@ -254,3 +261,91 @@ async def move_to(
         .where(col(Asset.machine_id) == source_id)
         .values(machine_id=target_id)
     )
+
+
+# --- Peripherals ------------------------------------------------------------------
+
+
+async def peripherals_of(session: AsyncSession, machine_id: uuid.UUID) -> list[Asset]:
+    """The equipment plugged into a poste, by kind then name."""
+    rows = await session.exec(
+        select(Asset)
+        .where(col(Asset.host_machine_id) == machine_id)
+        .order_by(col(Asset.kind), func.lower(func.coalesce(col(Asset.name), "")))
+    )
+    return list(rows.all())
+
+
+@dataclass(frozen=True)
+class DetectedScreen:
+    """A screen as an agent read it off its EDID."""
+
+    serial: str
+    manufacturer: str | None = None
+    model: str | None = None
+    manufacture_year: int | None = None
+
+
+async def attach_detected_screens(
+    session: AsyncSession,
+    machine: Machine,
+    screens: list[DetectedScreen],
+    now: datetime,
+) -> list[tuple[Asset, bool]]:
+    """File the screens an agent sees connected as peripherals of its poste;
+    return the ones created or moved — with whether
+    each was created — for the caller to record.
+
+    A screen is known by its serial number among the screens — the one thing
+    a person reads off the sticker and the EDID both carry. Known, it is
+    attached here (it was moved, or entered by hand before any agent saw
+    it) and only what was empty is filled in: what a person wrote stays.
+    Unknown, it is created.
+
+    Never detaches: a screen missing from today's list is a laptop off its
+    dock or a screen switched off, and a person detaches what really left.
+    """
+    changed: list[tuple[Asset, bool]] = []
+    for screen in screens:
+        found = (
+            await session.exec(
+                select(Asset)
+                .where(
+                    col(Asset.kind) == AssetKind.SCREEN,
+                    col(Asset.machine_id).is_(None),
+                    func.lower(col(Asset.serial_number)) == screen.serial.lower(),
+                )
+                .order_by(
+                    # Of two screens sharing a serial, the one of that make.
+                    (
+                        func.lower(func.coalesce(col(Asset.manufacturer), ""))
+                        == (screen.manufacturer or "").lower()
+                    ).desc(),
+                    col(Asset.created_at),
+                )
+                .limit(1)
+            )
+        ).first()
+        created = found is None
+        if found is None:
+            found = Asset(
+                kind=AssetKind.SCREEN,
+                name=screen.model or screen.manufacturer or screen.serial,
+                serial_number=screen.serial,
+                updated_by="agent",
+            )
+        moved = found.host_machine_id != machine.id
+        if moved:
+            found.host_machine_id = machine.id
+            found.updated_at = now
+            found.updated_by = "agent"
+            # Seen plugged in: no longer on a shelf.
+            if found.status == AssetStatus.IN_STOCK:
+                found.status = AssetStatus.IN_SERVICE
+            changed.append((found, created))
+        for name in ("manufacturer", "model", "manufacture_year"):
+            if getattr(found, name) is None:
+                setattr(found, name, getattr(screen, name))
+        found.detected_at = now
+        session.add(found)
+    return changed

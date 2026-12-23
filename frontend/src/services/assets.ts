@@ -18,8 +18,22 @@ export const ASSET_STATUSES = [
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
 /** The kinds a person picks for equipment; `computer` is a poste's. */
-export const EQUIPMENT_KINDS = ['printer', 'projector', 'screen', 'network', 'other'] as const;
+export const EQUIPMENT_KINDS = [
+  'screen',
+  'printer',
+  'projector',
+  'network',
+  'input',
+  'dock',
+  'webcam',
+  'ups',
+  'other',
+] as const;
 export type AssetKind = 'computer' | (typeof EQUIPMENT_KINDS)[number];
+
+/** The physical state, beside the status: in service and scratched, in stock and dead. */
+export const ASSET_CONDITIONS = ['good', 'worn', 'faulty'] as const;
+export type AssetCondition = (typeof ASSET_CONDITIONS)[number];
 
 export interface AssetMachineRef {
   id: string;
@@ -43,6 +57,15 @@ export interface Asset {
   serial_number: string | null;
   inventory_number: string | null;
   status: string;
+  /** The fields below, down to `host_hostname`, are absent from an older server. */
+  condition?: string | null;
+  /** From a screen's own identification, when an agent read it. */
+  manufacture_year?: number | null;
+  /** When an agent last saw it connected; null for what a person entered. */
+  detected_at?: string | null;
+  /** The poste it is plugged into, for a peripheral. */
+  host_machine_id?: string | null;
+  host_hostname?: string | null;
   purchase_date: string | null;
   /** When it was put in service: what its age counts from. Absent from an older server. */
   commissioning_date?: string | null;
@@ -80,6 +103,9 @@ export interface AssetPayload {
   kind?: AssetKind;
   name?: string | null;
   room_id?: string | null;
+  /** The poste to plug it into; null detaches it. */
+  host_machine_id?: string | null;
+  condition?: AssetCondition | null;
   manufacturer?: string | null;
   model?: string | null;
   serial_number?: string | null;
@@ -102,6 +128,10 @@ export interface ListAssetsParams {
   status?: AssetStatus;
   room_id?: string;
   with_machine?: boolean;
+  /** A poste's peripherals. */
+  host_machine_id?: string;
+  /** false: the equipment plugged into no poste — what can be attached. */
+  attached?: boolean;
   warranty?: 'active' | 'soon' | 'expired' | 'none';
   /** Comma-separated asset ids: the labels page's own list. */
   ids?: string;
@@ -198,6 +228,16 @@ export function assetStatusLabel(status: string): string {
 
 export function assetKindLabel(kind: string): string {
   return ['computer', ...EQUIPMENT_KINDS].includes(kind) ? t(`assets.kind.${kind}`) : kind;
+}
+
+export function assetConditionLabel(condition: string): string {
+  return (ASSET_CONDITIONS as readonly string[]).includes(condition)
+    ? t(`assets.condition.${condition}`)
+    : condition;
+}
+
+export function assetConditionColor(condition: string): string {
+  return condition === 'good' ? 'positive' : condition === 'worn' ? 'warning' : 'negative';
 }
 
 export function assetStatusColor(status: string): string {

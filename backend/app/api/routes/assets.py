@@ -22,13 +22,20 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 from sqlmodel import col, select
 
 from app.api.deps import CurrentScope, CurrentUser, SessionDep, require_permission
 from app.api.fields import not_null
 from app.core.errors import AppError, ErrorCode
 from app.features.asset import crud, importer
-from app.features.asset.models import Asset, AssetKind, AssetStatus, new_public_token
+from app.features.asset.models import (
+    Asset,
+    AssetCondition,
+    AssetKind,
+    AssetStatus,
+    new_public_token,
+)
 from app.features.audit import crud as audit
 from app.features.base import utcnow
 from app.features.machine.models import Machine
@@ -80,6 +87,10 @@ class AssetFields(BaseModel):
     kind: AssetKind | None = None
     name: str | None = Field(default=None, max_length=200)
     room_id: uuid.UUID | None = None
+    # The poste this equipment is plugged into; null detaches it.
+    host_machine_id: uuid.UUID | None = None
+    condition: AssetCondition | None = None
+    manufacture_year: int | None = Field(default=None, ge=1990, le=2100)
     manufacturer: str | None = Field(default=None, max_length=200)
     model: str | None = Field(default=None, max_length=200)
     serial_number: str | None = Field(default=None, max_length=200)
@@ -147,6 +158,13 @@ class AssetOut(BaseModel):
     serial_number: str | None
     inventory_number: str | None
     status: str
+    condition: str | None = None
+    manufacture_year: int | None = None
+    # When an agent last saw it connected; null for what a person entered.
+    detected_at: Any = None
+    # The poste it is plugged into, for a peripheral.
+    host_machine_id: uuid.UUID | None = None
+    host_hostname: str | None = None
     purchase_date: date | None
     commissioning_date: date | None = None
     supplier: str | None
@@ -171,24 +189,34 @@ class AssetList(BaseModel):
 
 
 async def _out(session: SessionDep, rows: list[Asset]) -> list[AssetOut]:
-    machine_ids = {a.machine_id for a in rows if a.machine_id}
+    machine_ids = {a.machine_id for a in rows if a.machine_id} | {
+        a.host_machine_id for a in rows if a.host_machine_id
+    }
     machines: dict[uuid.UUID, Machine] = {}
     if machine_ids:
         found = await session.exec(
             select(Machine).where(col(Machine.id).in_(machine_ids))
         )
         machines = {m.id: m for m in found.all()}
-    # A poste's room is its machine's; equipment has its own.
+    # A poste's room is its machine's; a peripheral's is its poste's, when
+    # that one is filed; other equipment has its own.
     room_of: dict[uuid.UUID, uuid.UUID | None] = {}
     for a in rows:
         m = machines.get(a.machine_id) if a.machine_id else None
-        room_of[a.id] = m.room_id if m is not None else a.room_id
+        host = machines.get(a.host_machine_id) if a.host_machine_id else None
+        if m is not None:
+            room_of[a.id] = m.room_id
+        elif host is not None and host.room_id is not None:
+            room_of[a.id] = host.room_id
+        else:
+            room_of[a.id] = a.room_id
     placements = await room_crud.placements(session, room_of.values())
     soon_days = (await setting_crud.alert_policy(session)).warranty_days
     today = utcnow().date()
     out = []
     for a in rows:
         m = machines.get(a.machine_id) if a.machine_id else None
+        host = machines.get(a.host_machine_id) if a.host_machine_id else None
         room_id = room_of[a.id]
         placement = placements.get(room_id) if room_id else None
         out.append(
@@ -210,6 +238,11 @@ async def _out(session: SessionDep, rows: list[Asset]) -> list[AssetOut]:
                 serial_number=m.hw_serial if m is not None else a.serial_number,
                 inventory_number=a.inventory_number,
                 status=a.status,
+                condition=a.condition,
+                manufacture_year=a.manufacture_year,
+                detected_at=a.detected_at,
+                host_machine_id=a.host_machine_id,
+                host_hostname=host.hostname if host is not None else None,
                 purchase_date=a.purchase_date,
                 commissioning_date=a.commissioning_date,
                 supplier=a.supplier,
@@ -240,14 +273,17 @@ async def _out(session: SessionDep, rows: list[Asset]) -> list[AssetOut]:
 
 
 def _scope_clause(scope: Scope | None) -> Any:
-    """Assets in scope: a poste's by its poste, equipment by its room."""
+    """Assets in scope: a poste's by its poste, a peripheral's by the poste
+    it is plugged into, other equipment by its room."""
     if scope is None:
         return None
-    poste_in_scope = col(Asset.machine_id).in_(
-        select(col(Machine.id)).where(machine_clause(scope)).correlate(None)
+    in_scope = select(col(Machine.id)).where(machine_clause(scope)).correlate(None)
+    poste_in_scope = or_(
+        col(Asset.machine_id).in_(in_scope), col(Asset.host_machine_id).in_(in_scope)
     )
     equipment_in_scope = and_(
         col(Asset.machine_id).is_(None),
+        col(Asset.host_machine_id).is_(None),
         col(Asset.room_id).in_(
             select(col(Room.id)).where(room_clause(scope)).correlate(None)
         ),
@@ -285,9 +321,22 @@ async def _require_room(
         )
 
 
+# What a poste's own asset does not carry: its machine record says it.
+_MACHINE_OWNED = (
+    "kind",
+    "name",
+    "room_id",
+    "host_machine_id",
+    "manufacturer",
+    "model",
+    "serial_number",
+    "manufacture_year",
+)
+
+
 def _apply(asset: Asset, fields: dict[str, Any]) -> None:
     for name, value in fields.items():
-        if name in ("kind", "status") and value is not None:
+        if name in ("kind", "status", "condition") and value is not None:
             value = str(value)
         setattr(asset, name, value)
 
@@ -338,6 +387,8 @@ async def list_assets(
     status: AssetStatus | None = None,
     room_id: uuid.UUID | None = None,
     with_machine: bool | None = None,
+    host_machine_id: uuid.UUID | None = None,
+    attached: bool | None = None,
     warranty: Literal["active", "soon", "expired", "none"] | None = None,
     ids: str | None = Query(
         None, max_length=20_000, description="Comma-separated asset ids (labels)"
@@ -346,8 +397,15 @@ async def list_assets(
     page_size: int = Query(50, ge=1, le=500),
 ) -> AssetList:
     """Assets, postes and equipment alike, by name. ``with_machine=false``
-    is the page Matériels' own list: the equipment without an agent."""
-    stmt = select(Asset).outerjoin(Machine, col(Machine.id) == col(Asset.machine_id))
+    is the page Matériels' own list: the equipment without an agent.
+    ``host_machine_id`` is a poste's peripherals; ``attached=false`` the
+    equipment plugged into none, which is what can be attached."""
+    host = aliased(Machine)
+    stmt = (
+        select(Asset)
+        .outerjoin(Machine, col(Machine.id) == col(Asset.machine_id))
+        .outerjoin(host, col(host.id) == col(Asset.host_machine_id))
+    )
     clause = _scope_clause(scope)
     if clause is not None:
         stmt = stmt.where(clause)
@@ -367,7 +425,16 @@ async def list_assets(
         stmt = stmt.where(col(Asset.status) == status)
     if room_id is not None:
         stmt = stmt.where(
-            func.coalesce(col(Machine.room_id), col(Asset.room_id)) == room_id
+            func.coalesce(col(Machine.room_id), col(host.room_id), col(Asset.room_id))
+            == room_id
+        )
+    if host_machine_id is not None:
+        stmt = stmt.where(col(Asset.host_machine_id) == host_machine_id)
+    if attached is not None:
+        stmt = stmt.where(
+            col(Asset.host_machine_id).is_not(None)
+            if attached
+            else col(Asset.host_machine_id).is_(None)
         )
     if with_machine is not None:
         stmt = stmt.where(
@@ -399,6 +466,7 @@ async def list_assets(
                 col(Asset.borrower).ilike(like),
                 col(Machine.hostname).ilike(like),
                 col(Machine.hw_serial).ilike(like),
+                col(host.hostname).ilike(like),
             )
         )
     total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
@@ -423,7 +491,9 @@ async def create_asset(
 ) -> AssetOut:
     """Equipment without an agent: a projector, a printer, a screen."""
     await _require_room(session, payload.room_id, scope)
-    if scope is not None and payload.room_id is None:
+    if payload.host_machine_id is not None:
+        await _visible_machine(session, payload.host_machine_id, scope)
+    elif scope is not None and payload.room_id is None:
         # Equipment in no room is seen by the unrestricted only: created by a
         # confined account, it would vanish from its own list.
         raise AppError(
@@ -536,17 +606,23 @@ async def update_asset(
     asset = await _get_in_scope(session, asset_id, scope)
     fields = payload.model_dump(exclude_unset=True)
     if asset.machine_id is not None:
-        # A poste's name, room and hardware are its machine's.
-        for name in (
-            "kind",
-            "name",
-            "room_id",
-            "manufacturer",
-            "model",
-            "serial_number",
-        ):
+        # A poste's name, room and hardware are its machine's; and a poste
+        # is not plugged into another.
+        for name in _MACHINE_OWNED:
             fields.pop(name, None)
     else:
+        host_id = fields.get("host_machine_id", asset.host_machine_id)
+        if fields.get("host_machine_id") is not None:
+            await _visible_machine(session, fields["host_machine_id"], scope)
+        elif "host_machine_id" in fields and asset.host_machine_id is not None:
+            # Detached: it stays where its poste stands, unless told otherwise.
+            former = await session.get(Machine, asset.host_machine_id)
+            if former is not None and former.room_id is not None:
+                fields.setdefault("room_id", former.room_id)
+            elif asset.room_id is not None:
+                fields.setdefault("room_id", asset.room_id)
+            else:
+                fields.setdefault("room_id", None)
         if "name" in fields and not fields["name"]:
             raise AppError(
                 code=ErrorCode.REQUEST_VALIDATION_ERROR,
@@ -557,7 +633,8 @@ async def update_asset(
             fields["kind"] = AssetKind.OTHER
         if "room_id" in fields:
             await _require_room(session, fields["room_id"], scope)
-            if scope is not None and fields["room_id"] is None:
+            # In no room and on no poste, a confined account would lose it.
+            if scope is not None and fields["room_id"] is None and host_id is None:
                 raise AppError(
                     code=ErrorCode.ROOM_NOT_FOUND,
                     status_code=404,
@@ -665,7 +742,7 @@ async def put_machine_asset(
     """Write a poste's asset, created on first write."""
     await _visible_machine(session, machine_id, scope)
     fields = payload.model_dump(exclude_unset=True)
-    for name in ("kind", "name", "room_id", "manufacturer", "model", "serial_number"):
+    for name in _MACHINE_OWNED:
         fields.pop(name, None)
     asset = await crud.for_machine(session, machine_id)
     created = asset is None

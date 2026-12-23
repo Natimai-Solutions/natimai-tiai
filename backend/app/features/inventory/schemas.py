@@ -37,6 +37,7 @@ MAX_DISKS = 32
 MAX_VOLUMES = 64
 MAX_NICS = 64
 MAX_GPUS = 8
+MAX_MONITORS = 16
 # A well-stocked workstation reports 200 to 400 entries; a developer's machine
 # reaches four figures. Two thousand leaves headroom over anything real.
 MAX_SOFTWARE = 2000
@@ -231,6 +232,33 @@ class NicReport(BaseModel):
         if value is None or not 1 <= value <= 128:
             return None
         return value
+
+
+class MonitorReport(BaseModel):
+    """One external screen, from its EDID. Keyed on its serial: one without
+    is dropped (``InventoryReport._cap_monitors``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    serial: str = ""
+    manufacturer: str | None = None
+    model: str | None = None
+    manufacture_year: int | None = None
+
+    @field_validator("serial")
+    @classmethod
+    def _bound_serial(cls, value: str) -> str:
+        return value.strip()[:200]
+
+    @field_validator("manufacturer", "model")
+    @classmethod
+    def _bound_text(cls, value: str | None) -> str | None:
+        return _bounded(value, 200)
+
+    @field_validator("manufacture_year")
+    @classmethod
+    def _plausible_year(cls, value: int | None) -> int | None:
+        return value if value is not None and 1990 <= value <= 2100 else None
 
 
 class GpuReport(BaseModel):
@@ -463,6 +491,9 @@ class InventoryReport(BaseModel):
     volumes: list[VolumeReport] | None = None
     nics: list[NicReport] | None = None
     gpus: list[GpuReport] | None = None
+    # The external screens connected. None = not read, or an agent older than
+    # the field; either way nothing is attached. Never clears anything.
+    monitors: list[MonitorReport] | None = None
     # Absent when the agent is configured not to collect software
     # (``report_software=false``, pushed by GPO) — no, ``[]``: the switch is a
     # privacy guarantee, and it has to *clear* what an earlier cycle stored
@@ -567,6 +598,19 @@ class InventoryReport(BaseModel):
         cls, value: list[VolumeReport] | None
     ) -> list[VolumeReport] | None:
         return None if value is None else value[:MAX_VOLUMES]
+
+    @field_validator("monitors")
+    @classmethod
+    def _cap_monitors(
+        cls, value: list[MonitorReport] | None
+    ) -> list[MonitorReport] | None:
+        if value is None:
+            return None
+        seen: dict[str, MonitorReport] = {}
+        for m in value:
+            if m.serial:
+                seen.setdefault(m.serial.lower(), m)
+        return list(seen.values())[:MAX_MONITORS]
 
     @field_validator("nics")
     @classmethod

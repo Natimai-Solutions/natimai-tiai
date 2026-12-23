@@ -40,7 +40,21 @@ class AssetKind(enum.StrEnum):
     PROJECTOR = "projector"
     SCREEN = "screen"
     NETWORK = "network"
+    # What mostly lives plugged into a poste.
+    INPUT = "input"  # keyboard, mouse
+    DOCK = "dock"
+    WEBCAM = "webcam"
+    UPS = "ups"
     OTHER = "other"
+
+
+class AssetCondition(enum.StrEnum):
+    """The physical state, which the status does not say: a screen in service
+    may be scratched, one in stock may be dead."""
+
+    GOOD = "good"
+    WORN = "worn"
+    FAULTY = "faulty"
 
 
 def new_public_token() -> str:
@@ -76,6 +90,19 @@ class Asset(SQLModel, table=True):
             unique=True,
         ),
     )
+    # The poste this equipment is plugged into — a screen, a dock, a webcam.
+    # Not ``machine_id``: that one says the asset *is* the poste, this one
+    # that it is a peripheral of it, and a poste has any number of them. While
+    # set, the equipment follows its poste (room, scope). SET NULL: a poste
+    # record deleted leaves its screen behind.
+    host_machine_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            ForeignKey("machines.id", ondelete="SET NULL"),
+            nullable=True,
+            index=True,
+        ),
+    )
     kind: str = Field(default=AssetKind.COMPUTER, max_length=20)
     # For equipment without an agent: what it is called, where it is, what
     # it is. A poste's own come from its machine record.
@@ -90,7 +117,15 @@ class Asset(SQLModel, table=True):
     model: str | None = Field(default=None, max_length=200)
     serial_number: str | None = Field(default=None, max_length=200)
 
+    # From a screen's EDID, when an agent read it.
+    manufacture_year: int | None = None
+    # When an agent last saw this equipment connected to its poste; NULL for
+    # what only a person ever entered.
+    detected_at: datetime | None = utc_field(default=None, nullable=True)
+
     inventory_number: str | None = Field(default=None, max_length=100)
+    # AssetCondition, NULL when nobody said.
+    condition: str | None = Field(default=None, max_length=20)
     status: str = Field(default=AssetStatus.IN_SERVICE, max_length=20)
     purchase_date: date | None = None
     # When it was put to use, which is what its age counts from: a poste

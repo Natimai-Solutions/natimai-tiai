@@ -93,7 +93,14 @@ and naturally handles computers that are switched off.
   service, in repair, on loan, retired) and loans. Entered on the page, or
   **imported** from a CSV file or an Excel workbook matched on serial numbers,
   with a preview before writing. Equipment without an agent — video
-  projectors, printers, screens — has its place in the rooms. **QR labels**
+  projectors, printers, screens — has its place in the rooms, or is
+  **attached to a computer** as a peripheral (screen, docking station,
+  webcam…): it then follows the computer's room, and keeps its label and its
+  history when it moves to another computer. The **external screens** the
+  agent sees connected (make, model, serial number, year of manufacture)
+  attach themselves; they are never detached automatically. Each piece of
+  equipment carries a **physical condition** (good, worn, faulty) beside its
+  status. **QR labels**
   are printed in batches or per room; when scanned, they open the page of the
   computer or of the equipment. The age of the fleet is counted from the
   in-service date, failing that the purchase date, failing that an estimate
@@ -190,7 +197,7 @@ and naturally handles computers that are switched off.
 - **Hardware and software inventory** — what each computer *is*:
   manufacturer, model, chassis, motherboard, BIOS, processor, memory modules
   and free slots, disks (type, health, encryption), volumes with their usage,
-  network adapters, graphics cards. And what it *carries*: the installed
+  network adapters, graphics cards, external screens. And what it *carries*: the installed
   software, read from the registry like "Apps & features" — never through
   `Win32_Product`, whose enumeration triggers an MSI check of every package on
   every computer. A fleet-wide catalogue answers "who still has Java 8" in one

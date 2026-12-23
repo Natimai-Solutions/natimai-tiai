@@ -21,6 +21,8 @@ from sqlalchemy.util.concurrency import await_only, in_greenlet
 from sqlmodel import SQLModel, col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.features.asset import crud as asset_crud
+from app.features.audit import crud as audit
 from app.features.base import utcnow
 from app.features.counter.quota import Grant, engine_of
 from app.features.inventory import budget
@@ -391,6 +393,34 @@ async def apply_inventory(
             machine_id=machine.id,
             rows=[_stamped(g.model_dump(), machine.id, now) for g in report.gpus],
         )
+    if report.monitors and not report.hw_is_virtual:
+        attached = await asset_crud.attach_detected_screens(
+            session,
+            machine,
+            [
+                asset_crud.DetectedScreen(
+                    serial=m.serial,
+                    manufacturer=m.manufacturer,
+                    model=m.model,
+                    manufacture_year=m.manufacture_year,
+                )
+                for m in report.monitors
+            ],
+            now,
+        )
+        for asset, created in attached:
+            audit.record(
+                session,
+                actor="agent",
+                action="asset.create" if created else "asset.update",
+                resource_type="asset",
+                resource_id=str(asset.id),
+                details={
+                    "host_machine_id": str(machine.id),
+                    "serial_number": asset.serial_number,
+                    "model": asset.model,
+                },
+            )
     complete = True
     if report.software is not None:
         complete = await replace_software(session, machine.id, report.software)

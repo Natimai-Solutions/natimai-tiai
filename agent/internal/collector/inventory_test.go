@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -253,6 +254,50 @@ func TestBuildGpus(t *testing.T) {
 	}
 	if got[0].DriverDate != "2024-05-02" {
 		t.Errorf("driver date %q", got[0].DriverDate)
+	}
+}
+
+func edid(s string) []int32 {
+	out := make([]int32, 13)
+	for i, c := range s {
+		out[i] = int32(c)
+	}
+	return out
+}
+
+func TestBuildMonitors(t *testing.T) {
+	ids := []rawMonitorID{
+		// A laptop's own panel: internal, whatever it says of itself.
+		{InstanceName: `DISPLAY\BOE0812\4&1_0`, ManufacturerName: edid("BOE"),
+			SerialNumberID: edid("PANEL1"), YearOfManufacture: 2021},
+		{InstanceName: `DISPLAY\DELA0EC\5&2_0`, ManufacturerName: edid("DEL"),
+			UserFriendlyName: edid("DELL P2419H"), SerialNumberID: edid("7XK2Q93"),
+			YearOfManufacture: 2019},
+		// The same screen through a second port.
+		{InstanceName: `DISPLAY\DELA0EC\5&3_0`, ManufacturerName: edid("DEL"),
+			UserFriendlyName: edid("DELL P2419H"), SerialNumberID: edid("7XK2Q93")},
+		// No serial: nothing to tell it from its neighbour.
+		{InstanceName: `DISPLAY\GSM5B09\5&4_0`, ManufacturerName: edid("GSM"),
+			SerialNumberID: edid("0")},
+		// An unknown vendor keeps its id; an absurd year is dropped.
+		{InstanceName: `DISPLAY\XYZ0001\5&5_0`, ManufacturerName: edid("XYZ"),
+			SerialNumberID: edid("S-1"), YearOfManufacture: 2099},
+	}
+	connections := []rawMonitorConnection{
+		{InstanceName: `display\boe0812\4&1_0`, VideoOutputTechnology: 0x80000000},
+		{InstanceName: `DISPLAY\DELA0EC\5&2_0`, VideoOutputTechnology: 10},
+	}
+	got := buildMonitors(ids, connections, 2026)
+	want := []models.Monitor{
+		{Manufacturer: "Dell", Model: "DELL P2419H", Serial: "7XK2Q93", ManufactureYear: 2019},
+		{Manufacturer: "XYZ", Serial: "S-1"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("monitors = %+v, want %+v", got, want)
+	}
+	// Read and none connected is an empty list, not nil: the JSON says [].
+	if none := buildMonitors(nil, nil, 2026); none == nil || len(none) != 0 {
+		t.Fatalf("no screen = %#v, want an empty list", none)
 	}
 }
 

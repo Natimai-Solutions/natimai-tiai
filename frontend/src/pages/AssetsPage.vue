@@ -294,7 +294,13 @@ const columns = computed<QTableColumn<Asset>[]>(() => [
   {
     name: 'place',
     label: t('assets.columns.place'),
-    field: (row) => [row.building_name, row.room_name].filter(Boolean).join(' — ') || '—',
+    field: (row) =>
+      [
+        [row.building_name, row.room_name].filter(Boolean).join(' — '),
+        row.host_hostname ? t('assets.attachedTo', { name: row.host_hostname }) : '',
+      ]
+        .filter(Boolean)
+        .join(', ') || '—',
     align: 'left',
   },
   {

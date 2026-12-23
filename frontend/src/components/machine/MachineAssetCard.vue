@@ -86,6 +86,7 @@ import CardLoadError from 'src/components/CardLoadError.vue';
 import AssetEditDialog from 'src/components/asset/AssetEditDialog.vue';
 import { intlTag, t } from 'src/i18n';
 import {
+  assetConditionLabel,
   assetStatusColor,
   assetStatusLabel,
   getMachineAsset,
@@ -120,6 +121,9 @@ const rows = computed(() => {
   const warranty = a.warranty_end ? (a.warranty_state ?? 'active') : 'none';
   return [
     { label: t('assets.form.inventory'), value: a.inventory_number ?? '—' },
+    ...(a.condition
+      ? [{ label: t('assets.form.condition'), value: assetConditionLabel(a.condition) }]
+      : []),
     { label: t('assets.form.purchaseDate'), value: formatDate(a.purchase_date) },
     { label: t('assets.form.commissioningDate'), value: formatDate(a.commissioning_date) },
     {

@@ -96,7 +96,14 @@ gère naturellement les postes éteints.
   service, en réparation, prêté, réformé) et prêts. Saisis sur la fiche, ou
   **importés** d'un CSV ou d'un classeur Excel rapproché sur les numéros de
   série, avec un aperçu avant écriture. Le matériel sans agent —
-  vidéoprojecteurs, imprimantes, écrans — a sa place dans les salles. Des
+  vidéoprojecteurs, imprimantes, écrans — a sa place dans les salles, ou se
+  **rattache à un poste** comme périphérique (écran, station d'accueil,
+  webcam…) : il en suit alors la salle, et garde son étiquette et son
+  historique s'il change de poste. Les **écrans externes** que l'agent voit
+  branchés (marque, modèle, n° de série, année de fabrication) se rattachent
+  d'eux-mêmes ; ils ne sont jamais détachés automatiquement. Chaque matériel
+  porte un **état physique** (bon état, usé, défectueux) en plus de son
+  statut. Des
   **étiquettes QR** s'impriment par lot ou par salle ; scannées, elles ouvrent
   la fiche du poste ou du matériel. L'âge du parc se compte depuis la date de mise en service, à défaut
   la date d'achat, à défaut une estimation lue sur le poste (au plus tôt : date
@@ -196,7 +203,7 @@ gère naturellement les postes éteints.
 - **Inventaire matériel et logiciel** — ce que chaque poste *est* : constructeur,
   modèle, châssis, carte mère, BIOS, processeur, barrettes et emplacements
   libres, disques (type, santé, chiffrement), volumes avec leur occupation,
-  cartes réseau, cartes graphiques. Et ce qu'il *porte* : les logiciels
+  cartes réseau, cartes graphiques, écrans externes. Et ce qu'il *porte* : les logiciels
   installés, lus dans le registre comme « Applications et fonctionnalités » —
   jamais via `Win32_Product`, dont l'énumération déclenche une vérification MSI
   de chaque paquet sur chaque poste. Un catalogue à l'échelle du parc répond à

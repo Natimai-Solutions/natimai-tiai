@@ -92,6 +92,24 @@ type rawVideo struct {
 	CurrentVerticalResolution   uint32
 }
 
+// rawMonitorID is WmiMonitorID (root\WMI): the identity block of a screen's
+// EDID. The three names are uint16[] holding one character per element,
+// zero-padded — read as []int32 for the reason rawEnclosure.ChassisTypes is.
+type rawMonitorID struct {
+	InstanceName      string
+	ManufacturerName  []int32
+	UserFriendlyName  []int32
+	SerialNumberID    []int32
+	YearOfManufacture uint16
+}
+
+// rawMonitorConnection is WmiMonitorConnectionParams: how the screen is wired,
+// which is what tells a laptop's own panel from a screen plugged into it.
+type rawMonitorConnection struct {
+	InstanceName          string
+	VideoOutputTechnology uint32
+}
+
 type rawDiskDrive struct {
 	DeviceID         string
 	Model            string
@@ -484,6 +502,104 @@ func buildGpus(rows []rawVideo) []models.Gpu {
 	return out
 }
 
+// internalVideoOutputs are the D3DKMDT_VIDEO_OUTPUT_TECHNOLOGY values of a
+// panel built into the machine: LVDS, embedded DisplayPort, UDI embedded, and
+// the catch-all "internal". Such a panel is the poste, not a peripheral of it.
+var internalVideoOutputs = map[uint32]bool{
+	6:          true, // LVDS
+	11:         true, // DisplayPort embedded
+	13:         true, // UDI embedded
+	0x80000000: true, // internal
+}
+
+// monitorVendors names the three-letter PNP ids found on screens of a school
+// or office parc. An id absent from here is sent as it is: "GSM" is still a
+// better answer than nothing, and the console lets a person correct it.
+var monitorVendors = map[string]string{
+	"ACI": "Asus", "AUS": "Asus", "ACR": "Acer", "AOC": "AOC", "APP": "Apple",
+	"BNQ": "BenQ", "DEL": "Dell", "ENC": "Eizo", "FUS": "Fujitsu",
+	"GSM": "LG", "GBT": "Gigabyte", "HPN": "HP", "HWP": "HP", "HKC": "HKC",
+	"IVM": "Iiyama", "LEN": "Lenovo", "MSI": "MSI", "NEC": "NEC",
+	"PHL": "Philips", "SAM": "Samsung", "SNY": "Sony", "VSC": "ViewSonic",
+}
+
+// edidString decodes one WmiMonitorID name: a character per element, cut at
+// the first zero.
+func edidString(codes []int32) string {
+	var b strings.Builder
+	for _, c := range codes {
+		if c == 0 {
+			break
+		}
+		if c < 32 || c > 0x10FFFF {
+			continue
+		}
+		b.WriteRune(rune(c))
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// blankSerial reports a serial that identifies nothing: empty, or the zeros
+// and placeholders a panel without one is given.
+func blankSerial(s string) bool {
+	if strings.Trim(s, "0 ") == "" {
+		return true
+	}
+	switch strings.ToLower(s) {
+	case "default", "none", "n/a", "unknown", "01010101", "16843009":
+		return true
+	}
+	return false
+}
+
+// buildMonitors keeps the external screens that carry a serial number.
+//
+// Built-in panels are left out (connections says which they are — and when it
+// could not be read, a laptop's panel is still dropped by its blank serial in
+// most cases). Two rows with one manufacturer and serial are one screen seen
+// through two ports.
+func buildMonitors(ids []rawMonitorID, connections []rawMonitorConnection, thisYear int) []models.Monitor {
+	internal := make(map[string]bool, len(connections))
+	for _, c := range connections {
+		if internalVideoOutputs[c.VideoOutputTechnology] {
+			internal[strings.ToLower(c.InstanceName)] = true
+		}
+	}
+	out := make([]models.Monitor, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, r := range ids {
+		if internal[strings.ToLower(r.InstanceName)] {
+			continue
+		}
+		serial := edidString(r.SerialNumberID)
+		if blankSerial(serial) {
+			continue
+		}
+		vendor := strings.ToUpper(edidString(r.ManufacturerName))
+		manufacturer := vendor
+		if name, ok := monitorVendors[vendor]; ok {
+			manufacturer = name
+		}
+		key := strings.ToLower(manufacturer + "\x00" + serial)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		m := models.Monitor{
+			Manufacturer: manufacturer,
+			Model:        edidString(r.UserFriendlyName),
+			Serial:       serial,
+		}
+		// EDID counts from 1990; anything outside the plausible is a panel
+		// that never had the field written.
+		if y := int(r.YearOfManufacture); y >= 1995 && y <= thisYear {
+			m.ManufactureYear = y
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 // --- Hash ------------------------------------------------------------------
 
 // sortInventory puts every list in a deterministic order, keyed the same way the
@@ -505,6 +621,13 @@ func sortInventory(inv *models.InventoryState) {
 	})
 	sort.Slice(inv.Nics, func(i, j int) bool { return inv.Nics[i].Key < inv.Nics[j].Key })
 	sort.Slice(inv.Gpus, func(i, j int) bool { return inv.Gpus[i].Name < inv.Gpus[j].Name })
+	sort.Slice(inv.Monitors, func(i, j int) bool {
+		a, b := inv.Monitors[i], inv.Monitors[j]
+		if a.Serial != b.Serial {
+			return a.Serial < b.Serial
+		}
+		return a.Manufacturer < b.Manufacturer
+	})
 	sort.Slice(inv.Software, func(i, j int) bool {
 		a, b := inv.Software[i], inv.Software[j]
 		if a.Name != b.Name {
