@@ -561,3 +561,88 @@ async def test_inventory_scan_round_trip(client, db_session):
     )
     row = next(c for c in listed.json()["items"] if c["id"] == delivered[0]["id"])
     assert row["status"] == "succeeded"
+
+
+async def test_detected_screens_become_peripherals(client, db_session):
+    from sqlmodel import select
+
+    from app.features.asset.models import Asset
+    from app.features.audit.models import AuditEntry
+
+    headers = await _admin_headers(client, db_session)
+    first = await _enroll(client, "uuid-screen-1", hostname="PC-1")
+    second = await _enroll(client, "uuid-screen-2", hostname="PC-2")
+    # Entered by hand before any agent saw it, under the sticker's serial.
+    resp = await client.post(
+        "/api/v1/assets",
+        headers=headers,
+        json={
+            "name": "Écran de la réserve",
+            "kind": "screen",
+            "serial_number": "7xk2q93",
+            "status": "in_stock",
+            "manufacturer": "DELL",
+        },
+    )
+    known = resp.json()["id"]
+
+    dell = {
+        "manufacturer": "Dell",
+        "model": "DELL P2419H",
+        "serial": "7XK2Q93",
+        "manufacture_year": 2019,
+    }
+    lg = {"manufacturer": "LG", "model": "24MK430", "serial": "LG-1"}
+    resp = await _heartbeat(
+        client,
+        first["token"],
+        inventory=_inventory(hash="m1", monitors=[dell, lg, {"model": "no serial"}]),
+    )
+    assert resp.status_code == 200, resp.text
+
+    async def peripherals(enrolled):
+        resp = await client.get(
+            "/api/v1/assets",
+            headers=headers,
+            params={"host_machine_id": enrolled["machine_id"]},
+        )
+        return {a["serial_number"]: a for a in resp.json()["items"]}
+
+    found = await peripherals(first)
+    assert sorted(found) == ["7xk2q93", "LG-1"]
+    # The known one is attached and completed, what a person wrote kept.
+    assert found["7xk2q93"]["id"] == known
+    assert found["7xk2q93"]["name"] == "Écran de la réserve"
+    assert found["7xk2q93"]["manufacturer"] == "DELL"
+    assert found["7xk2q93"]["model"] == "DELL P2419H"
+    assert found["7xk2q93"]["manufacture_year"] == 2019
+    assert found["7xk2q93"]["status"] == "in_service"
+    assert found["7xk2q93"]["detected_at"] is not None
+    # The unknown one is created.
+    assert found["LG-1"]["kind"] == "screen"
+    assert found["LG-1"]["name"] == "24MK430"
+
+    # Gone from the list (a laptop off its dock): it stays attached.
+    resp = await _heartbeat(
+        client, first["token"], inventory=_inventory(hash="m2", monitors=[])
+    )
+    assert sorted(await peripherals(first)) == ["7xk2q93", "LG-1"]
+    # Seen on another poste: it moved. An agent that does not report screens
+    # (no field) changes nothing.
+    resp = await _heartbeat(
+        client, second["token"], inventory=_inventory(hash="m3", monitors=[lg])
+    )
+    assert sorted(await peripherals(first)) == ["7xk2q93"]
+    assert sorted(await peripherals(second)) == ["LG-1"]
+    resp = await _heartbeat(client, second["token"], inventory=_inventory(hash="m4"))
+    assert sorted(await peripherals(second)) == ["LG-1"]
+
+    assert len((await db_session.exec(select(Asset))).all()) == 2
+    actions = sorted(
+        e.action
+        for e in (
+            await db_session.exec(select(AuditEntry).where(AuditEntry.actor == "agent"))
+        ).all()
+        if e.action.startswith("asset.")
+    )
+    assert actions == ["asset.create", "asset.update", "asset.update"]

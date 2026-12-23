@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"tiai/agent/internal/models"
 
@@ -15,6 +16,7 @@ const (
 	storageNamespace    = `root\Microsoft\Windows\Storage`
 	encryptionNamespace = `root\CIMV2\Security\MicrosoftVolumeEncryption`
 	tpmNamespace        = `root\CIMV2\Security\MicrosoftTpm`
+	monitorNamespace    = `root\WMI`
 )
 
 // rawEncryptableVolume is Win32_EncryptableVolume — BitLocker. Its namespace is
@@ -133,6 +135,20 @@ func ReadInventory(ctx context.Context, opts InventoryOptions) (*models.Inventor
 	readInto(ctx, "Win32_VideoController", cimv2Namespace, func(rows []rawVideo) {
 		inv.Gpus = buildGpus(rows)
 	})
+
+	// External screens, from their EDID. Not on a virtual machine, whose
+	// "screen" is the hypervisor's console. A machine with no screen at all
+	// answers with an error and not with no rows, and is left as "not read".
+	if !inv.HWIsVirtual {
+		readInto(ctx, "WmiMonitorID", monitorNamespace, func(ids []rawMonitorID) {
+			var connections []rawMonitorConnection
+			if err := queryNamespace("SELECT * FROM WmiMonitorConnectionParams",
+				&connections, monitorNamespace); err != nil {
+				logging.Debugf("agent: inventory: WmiMonitorConnectionParams: %v", err)
+			}
+			inv.Monitors = buildMonitors(ids, connections, time.Now().Year())
+		})
+	}
 
 	// Disks: the always-answering class first, the one that knows SSD from HDD
 	// second. A host without the Storage namespace keeps its disks and loses

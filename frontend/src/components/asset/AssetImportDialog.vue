@@ -83,6 +83,7 @@ import { computed, ref, watch } from 'vue';
 import { useQuasar, type QTableColumn } from 'quasar';
 import { intlTag, t } from 'src/i18n';
 import {
+  assetConditionLabel,
   assetStatusLabel,
   importAssets,
   type ImportResult,
@@ -148,7 +149,9 @@ function importMaxRows(): string {
 const FIELD_LABELS: Record<string, string> = {
   inventory_number: 'assets.form.inventory',
   status: 'assets.form.status',
+  condition: 'assets.form.condition',
   purchase_date: 'assets.form.purchaseDate',
+  commissioning_date: 'assets.form.commissioningDate',
   supplier: 'assets.form.supplier',
   order_reference: 'assets.form.orderReference',
   warranty_end: 'assets.form.warrantyEnd',
@@ -159,7 +162,10 @@ const FIELD_LABELS: Record<string, string> = {
 function changeValue(field: string, value: string | null): string {
   if (value === null) return '—';
   if (field === 'status') return assetStatusLabel(value);
-  if (field === 'purchase_date' || field === 'warranty_end') return formatDate(value);
+  if (field === 'condition') return assetConditionLabel(value);
+  if (field === 'purchase_date' || field === 'commissioning_date' || field === 'warranty_end') {
+    return formatDate(value);
+  }
   if (field === 'purchase_price') {
     const amount = Number(value);
     return Number.isFinite(amount)

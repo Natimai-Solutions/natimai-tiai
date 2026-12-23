@@ -208,6 +208,18 @@ type Gpu struct {
 	Resolution    string `json:"resolution,omitempty"`  // "1920x1080"
 }
 
+// Monitor is one external screen, as its EDID describes it — the only
+// peripheral that names itself. The server files it as a screen attached to
+// the poste, keyed on Manufacturer and Serial: a screen with no serial is not
+// sent, since nothing would tell it from its neighbour of the same model.
+type Monitor struct {
+	Manufacturer string `json:"manufacturer,omitempty"` // "Dell", or the raw PNP id
+	Model        string `json:"model,omitempty"`
+	Serial       string `json:"serial"`
+	// When the panel left the factory; 0 when the EDID does not say.
+	ManufactureYear int `json:"manufacture_year,omitempty"`
+}
+
 // Software is one installed program, read from the registry's Uninstall keys
 // and never from Win32_Product — enumerating that class makes the Windows
 // Installer re-verify every installed package, which takes minutes and writes
@@ -275,6 +287,11 @@ type InventoryState struct {
 	Nics          []Nic          `json:"nics"`
 	Gpus          []Gpu          `json:"gpus"`
 	Software      []Software     `json:"software"`
+	// The external screens connected when the inventory was taken. nil = not
+	// read (the WMI namespace did not answer); empty = read, none connected.
+	// The server only ever attaches from this list, and never detaches: a
+	// laptop off its dock has not lost its screen.
+	Monitors []Monitor `json:"monitors"`
 
 	// Directory is what the domain says about this computer — not hardware,
 	// but read on the same daily cycle and shipped in the same block, because

@@ -358,6 +358,93 @@ async def test_age_counts_from_the_purchase_date(client, db_session):
     assert sorted(m["hostname"] for m in resp.json()["items"]) == ["BOUGHT", "OLD-BIOS"]
 
 
+async def test_age_counts_from_the_commissioning_date_first(client, db_session):
+    from app.features.asset.models import Asset
+
+    headers, _ = await _admin(client, db_session)
+    # Bought long ago, put in service last year: not to renew. And the
+    # reverse — handed down, in service since 2015 under a recent invoice.
+    stored = await machine(db_session, "STORED", bios_date=date(2015, 1, 1))
+    handed = await machine(db_session, "HANDED", bios_date=TODAY)
+    recent = TODAY - timedelta(days=365)
+    db_session.add(
+        Asset(
+            machine_id=stored.id,
+            purchase_date=date(2015, 6, 1),
+            commissioning_date=recent,
+        )
+    )
+    db_session.add(
+        Asset(
+            machine_id=handed.id,
+            purchase_date=recent,
+            commissioning_date=date(2015, 9, 1),
+        )
+    )
+    await db_session.commit()
+    resp = await client.get(
+        "/api/v1/machines", headers=headers, params={"hardware_aging": "true"}
+    )
+    assert [m["hostname"] for m in resp.json()["items"]] == ["HANDED"]
+
+    detail = await client.get(f"/api/v1/machines/{stored.id}", headers=headers)
+    assert detail.json()["hardware_age"] == {
+        "reference_date": recent.isoformat(),
+        "source": "commissioning",
+        "estimated": False,
+    }
+
+
+async def test_age_is_estimated_from_the_earliest_date_the_poste_knows(
+    client, db_session
+):
+    headers, _ = await _admin(client, db_session)
+    old = datetime(2014, 5, 2, tzinfo=UTC)
+    # A firmware update moved the BIOS date; Windows was installed long before.
+    flashed = await machine(db_session, "FLASHED", bios_date=TODAY, os_install_date=old)
+    # Reinstalled yesterday on a BIOS of 2013.
+    reinstalled = await machine(
+        db_session,
+        "REINSTALLED",
+        bios_date=date(2013, 3, 1),
+        os_install_date=datetime.now(UTC) - timedelta(days=1),
+    )
+    # Nothing but the day the console first saw it.
+    enrolled = await machine(db_session, "ENROLLED", first_seen=old)
+    # A clock that was never set is not an age.
+    unset = await machine(
+        db_session,
+        "UNSET",
+        bios_date=date(1980, 1, 1),
+        os_install_date=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+    resp = await client.get(
+        "/api/v1/machines", headers=headers, params={"hardware_aging": "true"}
+    )
+    assert sorted(m["hostname"] for m in resp.json()["items"]) == [
+        "ENROLLED",
+        "FLASHED",
+        "REINSTALLED",
+    ]
+
+    async def age(m):
+        body = (await client.get(f"/api/v1/machines/{m.id}", headers=headers)).json()
+        return body["hardware_age"]
+
+    assert await age(flashed) == {
+        "reference_date": "2014-05-02",
+        "source": "os_install",
+        "estimated": True,
+    }
+    assert (await age(reinstalled))["source"] == "bios"
+    assert (await age(enrolled))["source"] == "first_seen"
+    assert await age(unset) == {
+        "reference_date": TODAY.isoformat(),
+        "source": "first_seen",
+        "estimated": True,
+    }
+
+
 async def test_windows_11_readiness(client, db_session):
     headers, _ = await _admin(client, db_session)
     seen = datetime.now(UTC)
@@ -1023,3 +1110,144 @@ async def test_a_merge_onto_an_asset_on_loan_takes_the_loan(db_session):
     db_session.expire_all()
     [asset] = (await db_session.exec(select(Asset))).all()
     assert asset.borrower == "Jean"
+
+
+async def test_peripherals_are_equipment_attached_to_a_poste(client, db_session):
+    headers, _ = await _admin(client, db_session)
+    room = await _room(client, headers, "A101")
+    stock = await _room(client, headers, "Réserve")
+    poste = await machine(db_session, "PC-1", room_id=uuid.UUID(room))
+    other = await machine(db_session, "PC-2")
+
+    # Created straight onto the poste: no room of its own, it follows.
+    resp = await client.post(
+        "/api/v1/assets",
+        headers=headers,
+        json={
+            "name": "Écran Dell",
+            "kind": "screen",
+            "host_machine_id": str(poste.id),
+            "condition": "worn",
+            "commissioning_date": "2020-09-01",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    screen = resp.json()
+    assert screen["host_machine_id"] == str(poste.id)
+    assert screen["host_hostname"] == "PC-1"
+    assert screen["room_name"] == "A101"
+    assert screen["condition"] == "worn"
+
+    # An existing equipment, attached.
+    dock = (
+        await client.post(
+            "/api/v1/assets",
+            headers=headers,
+            json={"name": "Station", "kind": "dock", "room_id": stock},
+        )
+    ).json()
+    resp = await client.patch(
+        f"/api/v1/assets/{dock['id']}",
+        headers=headers,
+        json={"host_machine_id": str(poste.id)},
+    )
+    assert resp.json()["room_name"] == "A101"
+
+    async def names(**params):
+        resp = await client.get("/api/v1/assets", headers=headers, params=params)
+        return sorted(a["name"] for a in resp.json()["items"])
+
+    assert await names(host_machine_id=str(poste.id)) == ["Station", "Écran Dell"]
+    assert await names(host_machine_id=str(other.id)) == []
+    assert await names(attached="false", with_machine="false") == []
+    assert await names(room_id=room) == ["Station", "Écran Dell"]
+    assert await names(search="pc-1") == ["Station", "Écran Dell"]
+
+    # Detached, it stays in the room its poste stands in.
+    resp = await client.patch(
+        f"/api/v1/assets/{dock['id']}", headers=headers, json={"host_machine_id": None}
+    )
+    body = resp.json()
+    assert body["host_machine_id"] is None and body["room_name"] == "A101"
+    assert await names(attached="false", with_machine="false") == ["Station"]
+
+    # A poste is not a peripheral, and an unknown poste is refused.
+    resp = await client.put(
+        f"/api/v1/machines/{other.id}/asset",
+        headers=headers,
+        json={"host_machine_id": str(poste.id), "condition": "good"},
+    )
+    assert resp.json()["host_machine_id"] is None
+    assert resp.json()["condition"] == "good"
+    resp = await client.patch(
+        f"/api/v1/assets/{dock['id']}",
+        headers=headers,
+        json={"host_machine_id": str(uuid.uuid4())},
+    )
+    assert resp.status_code == 404
+    resp = await client.patch(
+        f"/api/v1/assets/{dock['id']}", headers=headers, json={"condition": "broken"}
+    )
+    assert resp.status_code == 422
+
+
+async def test_peripherals_follow_their_postes_scope(client, db_session):
+    sites = await two_sites(client, db_session)
+    a, b, scoped, admin = sites.a, sites.b, sites.scoped, sites.admin
+
+    # No room needed: the poste places it.
+    resp = await client.post(
+        "/api/v1/assets",
+        headers=scoped,
+        json={"name": "Écran A", "host_machine_id": str(a.id)},
+    )
+    assert resp.status_code == 201, resp.text
+    mine = resp.json()["id"]
+    resp = await client.post(
+        "/api/v1/assets",
+        headers=scoped,
+        json={"name": "Écran B", "host_machine_id": str(b.id)},
+    )
+    assert resp.status_code == 404
+    theirs = (
+        await client.post(
+            "/api/v1/assets",
+            headers=admin,
+            json={"name": "Écran B", "host_machine_id": str(b.id)},
+        )
+    ).json()["id"]
+    assert (
+        await client.get(f"/api/v1/assets/{theirs}", headers=scoped)
+    ).status_code == 404
+    resp = await client.get("/api/v1/assets", headers=scoped)
+    assert [x["name"] for x in resp.json()["items"] if x["name"]] == ["Écran A"]
+    # Moved onto a poste out of reach: refused. Detached into no room: too.
+    resp = await client.patch(
+        f"/api/v1/assets/{mine}", headers=scoped, json={"host_machine_id": str(b.id)}
+    )
+    assert resp.status_code == 404
+    resp = await client.patch(
+        f"/api/v1/assets/{mine}", headers=scoped, json={"host_machine_id": None}
+    )
+    assert resp.status_code == 404
+
+
+async def test_merge_moves_the_peripherals(db_session):
+    from app.features.asset import crud
+    from app.features.asset.models import Asset
+    from app.features.machine import crud as machine_crud
+    from app.features.machine.models import Machine
+
+    source = await machine(db_session, "DUP")
+    target = await machine(db_session, "KEPT")
+    db_session.add(Asset(host_machine_id=source.id, kind="screen", name="Écran"))
+    await db_session.commit()
+    await machine_crud.merge_into(
+        db_session,
+        target=await db_session.get(Machine, target.id),
+        source=await db_session.get(Machine, source.id),
+    )
+    await db_session.commit()
+    assert [a.name for a in await crud.peripherals_of(db_session, target.id)] == [
+        "Écran"
+    ]

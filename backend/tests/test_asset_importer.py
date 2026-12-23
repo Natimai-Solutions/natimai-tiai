@@ -116,6 +116,7 @@ def test_the_exports_own_headers_read_back(language):
         "asset_inventory_number",
         "asset_status",
         "asset_purchase_date",
+        "asset_commissioning_date",
         "asset_warranty_end",
         "asset_supplier",
     ]
@@ -124,7 +125,9 @@ def test_the_exports_own_headers_read_back(language):
     statuses = EXPORT_TEXTS[lang].asset_status
     lines = [header]
     for i, label in enumerate(statuses.values()):
-        lines.append(f"PC-{i};SN-{i};INV-{i};{label};2024-03-12;2027-03-12;Dell")
+        lines.append(
+            f"PC-{i};SN-{i};INV-{i};{label};2024-03-12;2024-09-02;2027-03-12;Dell"
+        )
     rows = importer.parse("export.csv", "\n".join(lines).encode())
     assert len(rows) == len(statuses)
     for row, code in zip(rows, statuses, strict=True):
@@ -132,6 +135,7 @@ def test_the_exports_own_headers_read_back(language):
         assert row.values["status"] == code
         assert row.values["inventory_number"].startswith("INV-")
         assert row.values["purchase_date"] == date(2024, 3, 12)
+        assert row.values["commissioning_date"] == date(2024, 9, 2)
         assert row.values["warranty_end"] == date(2027, 3, 12)
         assert row.values["supplier"] == "Dell"
 

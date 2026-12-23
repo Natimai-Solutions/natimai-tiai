@@ -43,6 +43,7 @@ const rows = computed<InfoRow[]>(() => {
     { label: t('machine.hardware.model'), value: m.hw_model ?? '—' },
     { label: t('machine.hardware.serial'), value: m.hw_serial ?? '—' },
     { label: t('machine.hardware.chassis'), value: chassisLabel(m.hw_chassis_type) },
+    { label: t('machine.hardware.age'), value: age(m) },
     { label: t('machine.hardware.motherboard'), value: motherboard(m) },
     { label: t('machine.hardware.bios'), value: bios(m) },
     {
@@ -74,6 +75,33 @@ const rows = computed<InfoRow[]>(() => {
 function motherboard(m: MachineDetail): string {
   const parts = [m.mb_manufacturer, m.mb_model].filter(Boolean);
   return parts.length ? parts.join(' ') : '—';
+}
+
+/**
+ * How old the poste is, and what says so: the date written on its asset, or —
+ * marked « ≈ » — the estimate the server read off the poste. Whole months
+ * under a year, whole years after: nobody renews hardware to the day.
+ */
+function age(m: MachineDetail): string {
+  const a = m.hardware_age;
+  const match = a ? /^(\d{4})-(\d{2})-(\d{2})/.exec(a.reference_date) : null;
+  if (!a || !match) return '—';
+  const now = new Date();
+  const months = Math.max(
+    0,
+    (now.getFullYear() - Number(match[1])) * 12 +
+      (now.getMonth() + 1 - Number(match[2])) -
+      (now.getDate() < Number(match[3]) ? 1 : 0),
+  );
+  const years = Math.floor(months / 12);
+  const duration =
+    months < 12
+      ? t('machine.hardware.ageMonths', { count: months }, months)
+      : t('machine.hardware.ageYears', { count: years }, years);
+  const source = t(`machine.hardware.ageSource.${a.source}`, {
+    date: formatDate(a.reference_date),
+  });
+  return `${a.estimated ? '≈ ' : ''}${duration} — ${source}`;
 }
 
 /** Version and date together — the date is what says how old the machine is. */

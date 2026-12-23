@@ -450,6 +450,33 @@ describe('the computer cards — English', () => {
     w.unmount();
   });
 
+  it('says how old the poste is, and whether that is written or estimated', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 23), toFake: ['Date'] });
+    try {
+      const card = (hardware_age: NonNullable<MachineDetail['hardware_age']> | null) =>
+        mount(MachineHardwareCard, { props: { machine: { ...computer(), hardware_age } } });
+      const written = card({
+        reference_date: '2021-09-06',
+        source: 'commissioning',
+        estimated: false,
+      });
+      expect(written.text()).toContain('5 ans — mis en service le 06/09/2021');
+      const estimated = card({ reference_date: '2019-12-24', source: 'bios', estimated: true });
+      expect(estimated.text()).toContain('≈ 6 ans — estimé d’après la date du BIOS (24/12/2019)');
+      const young = card({ reference_date: '2026-10-01', source: 'purchase', estimated: false });
+      expect(young.text()).toContain('2 mois — acheté le 01/10/2026');
+      setLocale('en');
+      await nextTick();
+      expect(written.text()).toContain('5 years — in service since 06/09/2021');
+      expect(estimated.text()).toContain('≈ 6 years — estimated from the BIOS date');
+      expectNoFrench(estimated.text());
+      // A poste with no date at all.
+      expect(card(null).text()).not.toContain('≈');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('follows a change of language while shown', async () => {
     const w = mount(MachineHardwareCard, { props: { machine: computer() } });
     expect(w.text()).toContain('Carte mère');

@@ -24,7 +24,12 @@ import {
 import { listRooms, type Room } from 'src/services/rooms';
 import AssetEditDialog from './AssetEditDialog.vue';
 
-type Props = { asset: Asset | null; machineId?: string | null };
+type Props = {
+  asset: Asset | null;
+  machineId?: string | null;
+  hostMachineId?: string | null;
+  hostName?: string | null;
+};
 
 async function open(props: Props) {
   const wrapper = mount(AssetEditDialog, {
@@ -83,6 +88,7 @@ describe('AssetEditDialog', () => {
     await pick('Statut', 'in_service');
     await type('Prix d’achat', '749,90');
     await type('N° d’inventaire', '  INV-1 ');
+    await type('Date de mise en service', '2021-09-06');
     await submit();
     expect(putMachineAsset).toHaveBeenCalledWith('m-1', expect.any(Object));
     const body = sent(putMachineAsset);
@@ -92,6 +98,8 @@ describe('AssetEditDialog', () => {
       loan_due: null,
       purchase_price: '749.90',
       inventory_number: 'INV-1',
+      commissioning_date: '2021-09-06',
+      purchase_date: null,
       supplier: null,
     });
     for (const key of ['name', 'kind', 'room_id', 'manufacturer', 'model', 'serial_number'])
@@ -141,6 +149,53 @@ describe('AssetEditDialog', () => {
       serial_number: 'EPS-9',
     });
     expect(putMachineAsset).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('creates a peripheral on its poste, which places it', async () => {
+    const { type, pick, submit, wrapper } = await open({
+      asset: null,
+      hostMachineId: 'm-1',
+      hostName: 'PC-1',
+    });
+    expect(wrapper.findAllComponents(QSelect).map((s) => s.props('label'))).not.toContain('Salle');
+    expect(document.body.textContent).toContain('Rattaché au poste PC-1');
+    await type('Nom', 'Écran Dell');
+    await pick('Type', 'screen');
+    await pick('État physique', 'worn');
+    await submit();
+    const body = sent(createEquipment);
+    expect(body).toMatchObject({
+      name: 'Écran Dell',
+      kind: 'screen',
+      host_machine_id: 'm-1',
+      condition: 'worn',
+    });
+    expect(body).not.toHaveProperty('room_id');
+    wrapper.unmount();
+  });
+
+  it('edits an attached peripheral without moving or detaching it', async () => {
+    const { pick, submit, wrapper } = await open({
+      asset: {
+        id: 'a-9',
+        machine_id: null,
+        host_machine_id: 'm-1',
+        host_hostname: 'PC-1',
+        kind: 'screen',
+        name: 'Écran',
+        status: 'in_service',
+        condition: 'good',
+        room_id: 'r-1',
+      } as Asset,
+    });
+    await pick('État physique', 'faulty');
+    await submit();
+    expect(updateAsset).toHaveBeenCalledWith('a-9', expect.any(Object));
+    const body = sent(updateAsset);
+    expect(body.condition).toBe('faulty');
+    expect(body).not.toHaveProperty('room_id');
+    expect(body).not.toHaveProperty('host_machine_id');
     wrapper.unmount();
   });
 

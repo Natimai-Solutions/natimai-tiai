@@ -472,9 +472,21 @@ class WingetPackageOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class HardwareAgeOut(BaseModel):
+    """The date a poste's age counts from (``asset.crud.age_reference``) —
+    the one the renewal filter reads — and what says so: ``commissioning`` or
+    ``purchase`` when a person wrote it on the asset, else an estimate read
+    off the poste (``bios``, ``os_install``, ``first_seen``)."""
+
+    reference_date: date
+    source: Literal["commissioning", "purchase", "bios", "os_install", "first_seen"]
+    estimated: bool
+
+
 class MachineDetailOut(MachineOut):
     """Full machine detail (Defender state, session type, fingerprint, times)."""
 
+    hardware_age: HardwareAgeOut | None = None
     windows11: Windows11Out | None = None
     # C5: the checks, live, and the readings behind the two new ones.
     compliance: list[ComplianceCheckOut] = []
@@ -1269,8 +1281,8 @@ def _filtered_machines(
         )
     if filters.hardware_aging is not None:
         aging = asset_crud.aging_clause(utcnow(), fleet.hardware_aging_years)
-        # « Not aging » is the complement, not the negation: a poste whose
-        # BIOS date was never reported is not known to be old, and NOT of a
+        # « Not aging » is the complement, not the negation: a poste with no
+        # date its age could count from is not known to be old, and NOT of a
         # NULL comparison left it out of both lists.
         stmt = stmt.where(aging if filters.hardware_aging else aging.is_not(true()))
     if filters.enrollment == "pending":
@@ -2424,6 +2436,13 @@ async def _machine_detail(session: SessionDep, machine: Machine) -> MachineDetai
     )
     detail.winget_packages = [WingetPackageOut.model_validate(p) for p in winget.all()]
     detail.directory_mode = settings.DIRECTORY_VERIFY
+    age = asset_crud.age_reference(
+        machine, await asset_crud.for_machine(session, machine.id), now.date()
+    )
+    if age is not None:
+        detail.hardware_age = HardwareAgeOut(
+            reference_date=age.date, source=age.source, estimated=age.estimated
+        )
     return detail
 
 

@@ -32,7 +32,11 @@
               outlined
               dense
             />
+            <div v-if="attachedName !== null" class="col-12 text-caption text-muted">
+              {{ t('assets.form.attachedHint', { name: attachedName }) }}
+            </div>
             <q-select
+              v-else
               v-model="form.room_id"
               class="col-12"
               :options="roomOptions"
@@ -70,7 +74,7 @@
           </template>
           <q-input
             v-model="form.inventory_number"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :label="t('assets.form.inventory')"
             outlined
             dense
@@ -78,11 +82,22 @@
           />
           <q-select
             v-model="form.status"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :options="statusOptions"
             emit-value
             map-options
             :label="t('assets.form.status')"
+            outlined
+            dense
+          />
+          <q-select
+            v-model="form.condition"
+            class="col-12 col-sm-4"
+            :options="conditionOptions"
+            emit-value
+            map-options
+            clearable
+            :label="t('assets.form.condition')"
             outlined
             dense
           />
@@ -92,6 +107,16 @@
             type="date"
             stack-label
             :label="t('assets.form.purchaseDate')"
+            outlined
+            dense
+          />
+          <q-input
+            v-model="form.commissioning_date"
+            class="col-12 col-sm-4"
+            type="date"
+            stack-label
+            :label="t('assets.form.commissioningDate')"
+            :hint="t('assets.form.commissioningHint')"
             outlined
             dense
           />
@@ -116,7 +141,7 @@
           />
           <q-input
             v-model="form.supplier"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :label="t('assets.form.supplier')"
             outlined
             dense
@@ -124,7 +149,7 @@
           />
           <q-input
             v-model="form.order_reference"
-            class="col-12 col-sm-6"
+            class="col-12 col-sm-4"
             :label="t('assets.form.orderReference')"
             outlined
             dense
@@ -203,6 +228,8 @@ import { t } from 'src/i18n';
 import {
   ASSET_STATUSES,
   EQUIPMENT_KINDS,
+  ASSET_CONDITIONS,
+  assetConditionLabel,
   assetKindLabel,
   assetStatusLabel,
   createEquipment,
@@ -212,6 +239,7 @@ import {
   updateAsset,
   type Asset,
   type AssetKind,
+  type AssetCondition,
   type AssetPayload,
   type AssetStatus,
 } from 'src/services/assets';
@@ -226,6 +254,10 @@ const props = defineProps<{
   asset: Asset | null;
   /** The poste whose asset this is; absent for equipment without an agent. */
   machineId?: string | null | undefined;
+  /** For new equipment: the poste to plug it into (a peripheral). */
+  hostMachineId?: string | null | undefined;
+  /** That poste's name, for the form to say where the equipment will be. */
+  hostName?: string | null | undefined;
   subtitle?: string | undefined;
 }>();
 const emit = defineEmits<{
@@ -238,6 +270,12 @@ const saving = ref(false);
 const renewing = ref(false);
 const isNew = computed(() => props.asset === null);
 const equipment = computed(() => !props.machineId && !props.asset?.machine_id);
+/** The poste a peripheral is on — its room is then the poste's; null otherwise. */
+const attachedName = computed<string | null>(() => {
+  if (props.asset?.host_machine_id) return props.asset.host_hostname ?? '';
+  if (!props.asset && props.hostMachineId) return props.hostName ?? '';
+  return null;
+});
 
 const empty = () => ({
   name: '',
@@ -248,7 +286,9 @@ const empty = () => ({
   serial_number: '',
   inventory_number: '',
   status: 'in_service' as AssetStatus,
+  condition: null as AssetCondition | null,
   purchase_date: '',
+  commissioning_date: '',
   warranty_end: '',
   purchase_price: '',
   supplier: '',
@@ -262,6 +302,9 @@ const form = reactive(empty());
 const roomOptions = ref<{ label: string; value: string }[]>([]);
 const kindOptions = computed(() =>
   EQUIPMENT_KINDS.map((k) => ({ label: assetKindLabel(k), value: k })),
+);
+const conditionOptions = computed(() =>
+  ASSET_CONDITIONS.map((c) => ({ label: assetConditionLabel(c), value: c })),
 );
 const statusOptions = computed(() =>
   ASSET_STATUSES.map((s) => ({ label: assetStatusLabel(s), value: s })),
@@ -293,7 +336,9 @@ watch(
       form.serial_number = a.machine_id ? '' : (a.serial_number ?? '');
       form.inventory_number = a.inventory_number ?? '';
       form.status = a.status as AssetStatus;
+      form.condition = (a.condition ?? null) as AssetCondition | null;
       form.purchase_date = a.purchase_date ?? '';
+      form.commissioning_date = a.commissioning_date ?? '';
       form.warranty_end = a.warranty_end ?? '';
       form.purchase_price = a.purchase_price ?? '';
       form.supplier = a.supplier ?? '';
@@ -329,7 +374,9 @@ function payload(): AssetPayload {
   const common: AssetPayload = {
     inventory_number: orNull(form.inventory_number),
     status: form.status,
+    condition: form.condition ?? null,
     purchase_date: orNull(form.purchase_date),
+    commissioning_date: orNull(form.commissioning_date),
     warranty_end: orNull(form.warranty_end),
     purchase_price: orNull(normalisedPrice(form.purchase_price ?? '')),
     supplier: orNull(form.supplier),
@@ -344,7 +391,9 @@ function payload(): AssetPayload {
     ...common,
     name: form.name.trim(),
     kind: form.kind,
-    room_id: form.room_id,
+    // On a poste, its room is the poste's: the stored one is left alone.
+    ...(attachedName.value === null ? { room_id: form.room_id } : {}),
+    ...(!props.asset && props.hostMachineId ? { host_machine_id: props.hostMachineId } : {}),
     manufacturer: orNull(form.manufacturer),
     model: orNull(form.model),
     serial_number: orNull(form.serial_number),

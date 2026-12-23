@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import chain, islice
 from typing import Any
 
-from app.features.asset.models import AssetStatus
+from app.features.asset.models import AssetCondition, AssetStatus
 
 MAX_ROWS = 5000
 # Rows read at most, empty ones included: a sheet formatted down to its
@@ -65,7 +65,22 @@ for _field, _names in {
         "inventoryno",
     ],
     "status": ["status", "statut", "etat", "statutdelactif", "assetstatus"],
+    "condition": [
+        "condition",
+        "physicalcondition",
+        "etatphysique",
+        "etatmateriel",
+    ],
     "purchase_date": ["purchasedate", "dateachat", "datedachat", "achat"],
+    "commissioning_date": [
+        "commissioningdate",
+        "commissioned",
+        "inservicedate",
+        "inservicesince",
+        "datemiseenservice",
+        "datedemiseenservice",
+        "miseenservice",
+    ],
     "supplier": ["supplier", "vendor", "fournisseur"],
     "order_reference": [
         "orderreference",
@@ -109,6 +124,20 @@ STATUSES: dict[str, str] = {
 }
 for _status in AssetStatus:
     STATUSES[_status.value.replace("_", "")] = _status
+
+# Physical conditions, likewise.
+CONDITIONS: dict[str, str] = {
+    "good": AssetCondition.GOOD,
+    "bon": AssetCondition.GOOD,
+    "bonetat": AssetCondition.GOOD,
+    "worn": AssetCondition.WORN,
+    "use": AssetCondition.WORN,
+    "usage": AssetCondition.WORN,
+    "faulty": AssetCondition.FAULTY,
+    "defectueux": AssetCondition.FAULTY,
+    "horsservice": AssetCondition.FAULTY,
+    "hs": AssetCondition.FAULTY,
+}
 
 
 def normalise(text: str) -> str:
@@ -324,7 +353,7 @@ def parse(filename: str, content: bytes) -> list[ImportRow]:
             if name == "serial" or _blank(value):
                 continue
             try:
-                if name in ("purchase_date", "warranty_end"):
+                if name in ("purchase_date", "commissioning_date", "warranty_end"):
                     row.values[name] = _date(value)
                 elif name == "purchase_price":
                     row.values[name] = _price(value)
@@ -333,6 +362,11 @@ def parse(filename: str, content: bytes) -> list[ImportRow]:
                     if status is None:
                         raise ValueError(value)
                     row.values[name] = str(status)
+                elif name == "condition":
+                    condition = CONDITIONS.get(normalise(str(value)))
+                    if condition is None:
+                        raise ValueError(value)
+                    row.values[name] = str(condition)
                 elif name == "inventory_number":
                     row.values[name] = _text(value, 100)
                 elif name == "notes":

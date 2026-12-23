@@ -103,6 +103,12 @@ ASSET_STATUS_LABELS = {
     "retired": "Réformé",
 }
 
+ASSET_CONDITION_LABELS = {
+    "good": "Bon état",
+    "worn": "Usé",
+    "faulty": "Défectueux",
+}
+
 # The words the console uses for the same values, so a spreadsheet and the
 # fiche never disagree about what a poste is.
 CHASSIS_LABELS = {
@@ -160,6 +166,13 @@ def _asset_status(r: ExportRow) -> object:
         return None
     labels = EXPORT_TEXTS[r.language].asset_status
     return labels.get(r.asset.status, r.asset.status)
+
+
+def _asset_condition(r: ExportRow) -> object:
+    if r.asset is None or r.asset.condition is None:
+        return None
+    labels = EXPORT_TEXTS[r.language].asset_condition
+    return labels.get(r.asset.condition, r.asset.condition)
 
 
 def _building(r: ExportRow) -> object:
@@ -593,8 +606,16 @@ COLUMNS: Sequence[ExportColumn] = (
         _asset("inventory_number"),
     ),
     ExportColumn("asset_status", "Statut de l'actif", "asset", "text", _asset_status),
+    ExportColumn("asset_condition", "État physique", "asset", "text", _asset_condition),
     ExportColumn(
         "asset_purchase_date", "Date d'achat", "asset", "date", _asset("purchase_date")
+    ),
+    ExportColumn(
+        "asset_commissioning_date",
+        "Date de mise en service",
+        "asset",
+        "date",
+        _asset("commissioning_date"),
     ),
     ExportColumn(
         "asset_warranty_end",
@@ -764,6 +785,7 @@ class ExportTexts:
     user_present: str
     no_antivirus: str
     asset_status: dict[str, str]
+    asset_condition: dict[str, str]
     # A windowed column's header: its label and the window, in days.
     windowed: Callable[[str, int], str]
     sheet_title: str
@@ -781,6 +803,7 @@ EXPORT_TEXTS: dict[Language, ExportTexts] = {
         user_present="Utilisateur connecté",
         no_antivirus="Aucun",
         asset_status=ASSET_STATUS_LABELS,
+        asset_condition=ASSET_CONDITION_LABELS,
         windowed=lambda label, days: f"{label} ({days} j)",
         sheet_title="Parc",
         file_stem="parc",
@@ -817,6 +840,7 @@ EXPORT_TEXTS: dict[Language, ExportTexts] = {
             "on_loan": "On loan",
             "retired": "Retired",
         },
+        asset_condition={"good": "Good", "worn": "Worn", "faulty": "Faulty"},
         windowed=lambda label, days: f"{label} ({days} d)",
         sheet_title="Fleet",
         file_stem="fleet",
@@ -829,7 +853,9 @@ EXPORT_TEXTS: dict[Language, ExportTexts] = {
 COLUMN_LABELS_EN: dict[str, str] = {
     "asset_inventory_number": "Inventory no.",
     "asset_status": "Asset status",
+    "asset_condition": "Physical condition",
     "asset_purchase_date": "Purchase date",
+    "asset_commissioning_date": "In service since",
     "asset_warranty_end": "Warranty end",
     "asset_supplier": "Supplier",
     "hostname": "Name",

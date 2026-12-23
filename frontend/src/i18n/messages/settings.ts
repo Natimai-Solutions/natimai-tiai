@@ -136,7 +136,7 @@ const fr = {
     lowDiskHint: "Sur le volume système · variable d'environnement : {percent} %",
     hardwareAging: 'Poste à renouveler à partir de',
     hardwareAgingHint:
-      "Âge compté depuis la date d’achat, à défaut la date du BIOS · variable d'environnement : {years} ans",
+      "Âge compté depuis la date de mise en service, à défaut la date d’achat, à défaut une estimation · variable d'environnement : {years} ans",
     agentVersion: "Version d'agent de référence",
     agentVersionPlaceholder: 'Automatique',
     agentVersionError: 'Une version comme 1.2.0 ou v1.2.0-rc.1, ou vide pour automatique',
@@ -474,7 +474,7 @@ const en: Translation<typeof fr> = {
     lowDiskHint: 'On the system volume · environment variable: {percent}%',
     hardwareAging: 'Computer due for renewal from',
     hardwareAgingHint:
-      'Age counted from the purchase date, else the BIOS date · environment variable: {years} years',
+      'Age counted from the in-service date, else the purchase date, else an estimate · environment variable: {years} years',
     agentVersion: 'Reference agent version',
     agentVersionPlaceholder: 'Automatic',
     agentVersionError: 'A version such as 1.2.0 or v1.2.0-rc.1, or empty for automatic',
