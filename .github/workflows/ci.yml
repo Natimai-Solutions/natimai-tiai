@@ -135,7 +135,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository
-        uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
+        uses: MishaKav/pytest-coverage-comment@a255dd87cfff6302226bd9fc87f2bee34666817d # v1.13.3
         with:
           title: Backend coverage
           pytest-xml-coverage-path: backend/coverage.xml
